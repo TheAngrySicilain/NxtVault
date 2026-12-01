@@ -134,10 +134,17 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string? _secretKeyText;
 
+    [ObservableProperty]
+    private bool _checkForUpdates;
+
+    [ObservableProperty]
+    private string? _updateStatus;
+
     public SettingsViewModel(VaultSessionService session)
     {
         _session = session;
         var s = session.Settings;
+        _checkForUpdates = s.CheckForUpdates;
         _autoLockMinutes = s.AutoLockMinutes;
         _clipboardClearSeconds = s.ClipboardClearSeconds;
         _lockOnMinimize = s.LockOnMinimize;
@@ -181,9 +188,34 @@ public sealed partial class SettingsViewModel : ObservableObject
             ClipboardClearSeconds = (int)ClipboardClearSeconds,
             LockOnMinimize = LockOnMinimize,
             HelloMaxAgeDays = (int)HelloMaxAgeDays,
+            CheckForUpdates = CheckForUpdates,
         });
         Status = "Settings saved.";
     }
+
+    /// <summary>Manual check. Contacts the network only if the user has turned update checks on.</summary>
+    [RelayCommand]
+    private async Task CheckUpdatesNowAsync()
+    {
+        if (_session.Updates is null)
+        {
+            UpdateStatus = "Update checks are not available in this build.";
+            return;
+        }
+
+        UpdateStatus = "Checking…";
+        var result = await _session.Updates.CheckAsync(_session.AppVersion, CheckForUpdates, CancellationToken.None).ConfigureAwait(true);
+        UpdateStatus = DescribeUpdate(result);
+    }
+
+    public static string DescribeUpdate(UpdateCheckResult result) => result.Outcome switch
+    {
+        UpdateCheckOutcome.Disabled => "Turn on update checks first. NxtVault never contacts the network unless you allow it.",
+        UpdateCheckOutcome.NotConfigured => "Update checks are not available in this build.",
+        UpdateCheckOutcome.UpToDate => "You have the latest version.",
+        UpdateCheckOutcome.UpdateAvailable => $"Version {result.Manifest!.Version} is available: {result.Manifest.DownloadUrl}  (SHA-256 {result.Manifest.Sha256}). The installer is signed; download it yourself from that address.",
+        _ => "The update check failed (offline, or the update information was not correctly signed).",
+    };
 
     [RelayCommand]
     private async Task ToggleHelloAsync()

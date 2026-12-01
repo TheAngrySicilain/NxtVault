@@ -24,6 +24,9 @@ public sealed record AppSettings
 
     public int BackupsToKeep { get; init; } = 10;
 
+    /// <summary>Opt-in (CLAUDE.md rule 6): check for a newer signed release at startup. Off by default.</summary>
+    public bool CheckForUpdates { get; init; }
+
     public AppSettings Normalized() => this with
     {
         AutoLockMinutes = Math.Clamp(AutoLockMinutes, 0, 240),

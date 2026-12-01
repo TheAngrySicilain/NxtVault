@@ -34,6 +34,9 @@ extension/playwright-report/
 .env
 .env.*
 
+# Lock file produced by `dotnet run tools/*.cs` (file-based tools)
+tools/packages.lock.json
+
 # Fuzzing output
 tests/Vault.Fuzz/findings/
 tests/Vault.Fuzz/corpus-out/

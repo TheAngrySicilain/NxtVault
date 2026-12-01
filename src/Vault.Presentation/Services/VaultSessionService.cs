@@ -37,6 +37,12 @@ public sealed class VaultSessionService(
 
     public VaultStore? Store { get; private set; }
 
+    /// <summary>Opt-in update checker (set by the app; null in tests).</summary>
+    public UpdateChecker? Updates { get; set; }
+
+    /// <summary>Version of the running app, for update comparison.</summary>
+    public Version AppVersion { get; set; } = new(0, 0, 0);
+
     /// <summary>Browser pairings (set by the app when the IPC server is running).</summary>
     public Vault.Ipc.IPairingStore? Pairings { get; set; }
 

@@ -38,6 +38,17 @@
                 ToolTipService.ToolTip="Re-encrypts every key with a new vault key. Uses the current password field." />
       </StackPanel>
 
+      <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Updates" Margin="0,12,0,0" />
+      <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                 Text="Off by default. When on, NxtVault downloads a small signed release note at startup over HTTPS. Nothing about you or your vault is sent, and nothing is installed automatically." />
+      <ToggleSwitch Header="Check for updates" IsOn="{x:Bind ViewModel.CheckForUpdates, Mode=TwoWay}" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Save settings" Command="{x:Bind ViewModel.SaveSettingsCommand}" />
+        <Button Content="Check now" Command="{x:Bind ViewModel.CheckUpdatesNowCommand}" />
+      </StackPanel>
+      <TextBlock Text="{x:Bind ViewModel.UpdateStatus, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                 Visibility="{x:Bind local:Ui.VisibleIfText(ViewModel.UpdateStatus), Mode=OneWay}" />
+
       <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Paired browsers" Margin="0,12,0,0" />
       <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
                  Text="Browser extensions that can ask NxtVault for logins (only while unlocked, only for matching https sites). Unpair any you do not recognize." />

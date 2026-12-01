@@ -354,11 +354,23 @@ interactive guessing.)
 - Password change keeps items readable; re-key keeps items readable and old VK no longer opens.
 - `SecretBuffer` is zeroed after `Dispose`.
 
-## 15. Change log
+## 15. Update manifest signature (Phase 7)
+
+- Opt-in only (`AppSettings.CheckForUpdates`, default off). Development builds have no feed and never connect.
+- Manifest: UTF-8 JSON ≤ 16 KiB, `{"product":"NxtVault","version","url"(https, no user info),"sha256"(64 hex),"published"}`.
+- Signature: **Ed25519** (NSec) over `L("update-manifest") || manifest bytes` (domain separated, so no
+  other Ed25519 signature by the same key can be replayed as a manifest), Base64 in `<manifest-url>.sig`.
+- The 32-byte public key is compiled into the app at release time (`NxtVaultUpdatePublicKey`); the
+  private key exists only as a CI secret. Verification happens before the JSON is parsed.
+- Only a strictly newer version is reported (no rollback offers). Nothing is downloaded or installed
+  automatically; the user downloads the Authenticode-signed installer and can compare its SHA-256.
+
+## 16. Change log
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-11-30 | Initial draft (Phase 0). |
+| 0.7 | 2026-11-30 | Phase 7: signed update manifest (§15, Ed25519). |
 | 0.6 | 2026-11-30 | Phase 5: IPC crypto (§12), AES-256-GCM and HMAC-SHA256 added to §2 for IPC only. |
 | 0.5 | 2026-11-30 | Phase 4: encrypted export format and plaintext export rules (§13); `VerifyPassword`. |
 | 0.4 | 2026-11-30 | Phase 3: Windows Hello implemented (§7 notes, 24 h re-enrol rule, enrolment encoding). |

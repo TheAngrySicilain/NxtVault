@@ -35,6 +35,7 @@ public partial class App : Application
             new WindowsHelloService(),
             new CredentialSessionSecretStore(),
             TimeProvider.System);
+        UpdateHosting.Configure(session);
         var clipboard = new ClipboardService(dispatcher);
         var files = new FileDialogService(_window);
         _shell = new ShellViewModel(session, clipboard, files);
@@ -52,5 +53,6 @@ public partial class App : Application
 
         _shell.Start();
         _window.Activate();
+        _ = UpdateHosting.CheckAtStartupAsync(session, _window);
     }
 }

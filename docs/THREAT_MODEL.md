@@ -112,6 +112,20 @@ and no sync in v1.
    local state that belongs to the app, not to the storage library. Until then an attacker with
    write access can swap in an older genuine vault file undetected.
 
+## 12. Phase 7 notes (installer, signing, updates)
+
+- Per-user install (no elevation); uninstall never deletes the vault, backups or settings.
+- Release workflow: tests gate packaging; our binaries, the MSI and the bundle are Authenticode-signed
+  with a certificate from a protected `release` environment; the decoded .pfx is deleted in an
+  `always()` step; signatures are verified before publishing; SHA256SUMS for every artifact; releases
+  are drafts that a human publishes.
+- Update check: opt-in, two anonymous HTTPS GETs, Ed25519-verified manifest (CRYPTO_SPEC §15), no
+  automatic download/install, no rollback offers. A compromised feed host can at most hide updates.
+- Residual: if the update signing key or the code-signing certificate leaks, an attacker could
+  advertise a malicious installer. Keep both in CI secrets with environment protection; rotate the
+  update key by shipping a new public key in a signed release.
+- Residual: unsigned development builds rely only on path checks between app and native host.
+
 ## 11. Phase 6 notes (browser extension)
 
 - No content scripts by default and no host permissions: a malicious page cannot talk to the

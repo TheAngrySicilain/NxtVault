@@ -314,6 +314,7 @@ Each phase ends with working, tested code. Commit at the end of every phase. Pas
 - WiX MSI: installs the app + native host, registers `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.yourname.vault` (plus Edge's key `HKCU\Software\Microsoft\Edge\NativeMessagingHosts\...`), Start-menu shortcut, clean uninstall (removes registry keys, **keeps the vault** unless the user chooses otherwise).
 - Sign every exe, dll and the MSI.
 - Auto-update check (signed update manifest). **Opt-in and off by default** (CLAUDE.md rule 6); sends no vault data.
+  Implemented as a notification only (Ed25519-signed manifest, CRYPTO_SPEC §15); it never downloads or installs.
 
 > **Prompt:** "Do Phase 7 from PLAN.md. Create a WiX v5 installer in /installer for the self-contained app and native host, registering the native messaging host for Chrome and Edge under HKCU, with a clean uninstall that preserves the user's vault. Add a CI job that builds and signs the MSI using a certificate from GitHub secrets."
 
