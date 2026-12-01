@@ -13,6 +13,7 @@ audited by NuGet Audit (build) and `dotnet list package --vulnerable` (CI).
 |---|---|---|---|---|
 | `NSec.Cryptography` | Vault.Core | libsodium bindings: Argon2id, XChaCha20-Poly1305 (and X25519 in Phase 5). The **only** package Vault.Core may use (enforced by architecture test). | MIT | Active; 26.4.0 targets net9.0+ and libsodium 1.0.22 |
 | `libsodium` | Vault.Core (transitive via NSec) | Native libsodium binaries. Pinned explicitly so upgrades of the native crypto are deliberate. | ISC | Active; 1.0.22 is the latest release |
+| `Microsoft.Data.Sqlite` | Vault.Storage | SQLite access for the vault file (PLAN.md stack). Brings SQLitePCLRaw 2.1.13 (`bundle_e_sqlite3`, `core`, `provider`, `lib.e_sqlite3`, Apache-2.0) with the native SQLite library. The file only ever holds ciphertext; it is opened with `trusted_schema=OFF`, schema validation and `quick_check` because vault files are hostile input. | MIT | Microsoft, ships with each .NET release (10.0.15) |
 | `Microsoft.WindowsAppSDK` | Vault.App | WinUI 3 UI framework (PLAN.md stack) | Microsoft Software License (redistributable) | Microsoft, frequent releases (2.7.0) |
 | `Microsoft.Windows.SDK.BuildTools` | Vault.App | Windows SDK build tooling required by Windows App SDK | Microsoft Software License | Microsoft, frequent releases |
 | `xunit.v3` | tests | Test framework (PLAN.md stack). Runs on Microsoft Testing Platform (`global.json` → `test.runner`), so no VSTest adapter or `Microsoft.NET.Test.Sdk` is needed. | Apache-2.0 | Active (4.0.x) |
@@ -28,7 +29,6 @@ audited by NuGet Audit (build) and `dotnet list package --vulnerable` (CI).
 
 | Package | Phase | Why | License | Notes |
 |---|---|---|---|---|
-| `Microsoft.Data.Sqlite` | 2 | SQLite storage | MIT | Microsoft |
 | `CommunityToolkit.Mvvm` | 3 | MVVM source generators | MIT | Active (8.4.x) |
 | `CsvHelper` | 4 | CSV/TSV parsing | MS-PL / Apache-2.0 dual | Check maintenance at Phase 4 |
 | `ClosedXML` | 4 | .xlsx reading (no formula evaluation) | MIT | Check maintenance at Phase 4 |

@@ -136,6 +136,34 @@ Stored in table `vault_header` (single row). Plaintext fields:
 `header_params` = canonical encoding used inside AD:
 `u8 kdf_algo || u32 kdf_m_kib || u32 kdf_t || u32 kdf_p || salt(16) || u8 secret_key_required`.
 
+## 5a. Vault file (Phase 2, `Vault.Storage`)
+
+- SQLite file, `PRAGMA application_id = 0x4E585456` ("NXTV"), `PRAGMA user_version = 1` (schema version).
+- Tables: `vault_header` (single row, `singleton = 1`), `items`, `hosts`, `item_hosts`, `attachments`
+  (PLAN.md §3.3). Ids are 16-byte BLOBs in RFC 9562 byte order; timestamps are INTEGER unix ms.
+- Plaintext columns: ids, `items.type`, `created_at`/`modified_at`/`deleted_at`, `hosts.modified_at`,
+  and the §5 header fields. Everything else is an AEAD envelope.
+- Opened with `trusted_schema=OFF`, `cell_size_check=ON`, `secure_delete=ON`, `journal_mode=DELETE`,
+  `synchronous=FULL`, `locking_mode=EXCLUSIVE`, `foreign_keys=ON`. On open the file must pass:
+  application id, schema version, `quick_check`, an exact set of tables with no triggers, views or
+  extra indexes, and exactly one header row. Any failure is a `VaultFormatException`.
+- Every mutation is one SQLite transaction; re-key writes header, key wraps, hosts and links in a
+  single transaction.
+- Backups: SQLite online backup to `<name>.<UTC timestamp>.nxtbak.tmp`, fsync, rename to `.nxtbak`;
+  the newest 10 are kept. Backups contain the same ciphertext as the vault.
+- A record that fails authentication or holds invalid contents is not loaded and is reported
+  (`VaultStore.Issues`), never silently dropped or "repaired". Links to missing items/hosts are
+  reported as dangling.
+
+### Payload encoding
+
+Decrypted payloads are UTF-8 JSON (System.Text.Json source generation, camelCase, nulls omitted,
+enums as strings, max depth 16, no comments or trailing commas, strict numbers). The item type is
+not in the JSON; it comes from the authenticated `type` column. IP entries are
+`{"value": "<normalized>", "label": "..."}` and are re-validated with the strict parser on read
+(IPv4 dotted-quad only, no leading zeros, no zone ids, CIDR without host bits). Serialization
+writes into pinned buffers that are wiped (`SecretBufferWriter`).
+
 ## 6. Records
 
 Notation: `Seal(key, plaintext, AD)` = XChaCha20-Poly1305 with a fresh random nonce, output as an
@@ -294,4 +322,5 @@ formats of §6 inside a single file. Specified in full in Phase 4.
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-11-30 | Initial draft (Phase 0). |
+| 0.3 | 2026-11-30 | Phase 2: vault file format and hardening (§5a), payload encoding. No change to cryptographic formats. |
 | 0.2 | 2026-11-30 | Phase 1 implementation details: calibration by linear scaling; Secret Key text = 26 + 4 check chars; password-change/re-key verify the current password; size limits; session key storage; generator options. No change to formats or derivations. |

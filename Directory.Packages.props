@@ -11,6 +11,9 @@
     <!-- Native libsodium, transitive via NSec. Pinned explicitly so upgrades are deliberate. -->
     <PackageVersion Include="libsodium" Version="1.0.22" />
   </ItemGroup>
+  <ItemGroup Label="Storage">
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+  </ItemGroup>
   <ItemGroup Label="App">
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />

@@ -108,4 +108,16 @@ and no sync in v1.
 2. Extension-side storage of the pairing key: `chrome.storage.session` (lost on browser restart,
    needs re-pairing confirmation) vs. `chrome.storage.local` (persists, readable by anyone with
    profile access). Decide in Phase 5.
-3. Rollback detection counter design (Phase 2).
+3. Rollback detection counter: deferred from Phase 2 to Phase 3, because it needs DPAPI-protected
+   local state that belongs to the app, not to the storage library. Until then an attacker with
+   write access can swap in an older genuine vault file undetected.
+
+## 7. Phase 2 notes
+
+- The vault file is parsed as hostile input: schema objects are whitelisted (no triggers/views),
+  `trusted_schema=OFF`, integrity check on open, header shape validated, all SQL parameterized.
+- Tampered or swapped records fail authentication and are reported per record, so one bad row
+  cannot hide the rest of the vault and cannot be silently accepted.
+- Plaintext `deleted_at` is advisory; the authenticated payload decides whether an item is trashed.
+- Acceptance test: a populated vault and its backup are scanned byte-for-byte (UTF-8, UTF-16 LE/BE,
+  upper/lower case) for every fake secret, hostname, URL and IP; none may appear.
