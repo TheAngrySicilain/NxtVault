@@ -3,7 +3,8 @@
     x:Class="Vault.App.Views.SettingsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:Vault.App.Views">
+    xmlns:local="using:Vault.App.Views"
+    xmlns:ipc="using:Vault.Ipc">
   <ScrollViewer Padding="24,16">
     <StackPanel MaxWidth="640" Spacing="14" HorizontalAlignment="Left">
       <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Settings" />
@@ -36,6 +37,24 @@
         <Button Content="Rotate vault key" Command="{x:Bind ViewModel.RekeyCommand}"
                 ToolTipService.ToolTip="Re-encrypts every key with a new vault key. Uses the current password field." />
       </StackPanel>
+
+      <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Paired browsers" Margin="0,12,0,0" />
+      <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                 Text="Browser extensions that can ask NxtVault for logins (only while unlocked, only for matching https sites). Unpair any you do not recognize." />
+      <ItemsControl x:Name="PairingList" ItemsSource="{x:Bind ViewModel.Pairings}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="ipc:PairingInfo">
+            <Grid ColumnSpacing="8" Padding="0,4">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock VerticalAlignment="Center"><Run Text="Paired " /><Run Text="{x:Bind CreatedAt}" /></TextBlock>
+              <Button Grid.Column="1" Content="Unpair" Tag="{x:Bind}" Click="OnUnpair" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
 
       <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Recovery and backups" Margin="0,12,0,0" />
       <StackPanel Orientation="Horizontal" Spacing="8">

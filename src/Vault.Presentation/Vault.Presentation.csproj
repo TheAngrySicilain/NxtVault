@@ -11,6 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Vault.Core\Vault.Core.csproj" />
     <ProjectReference Include="..\Vault.Storage\Vault.Storage.csproj" />
+    <ProjectReference Include="..\Vault.Import\Vault.Import.csproj" />
+    <ProjectReference Include="..\Vault.Ipc\Vault.Ipc.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />

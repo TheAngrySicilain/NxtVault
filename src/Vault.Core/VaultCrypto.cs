@@ -200,6 +200,29 @@ public static class VaultCrypto
         }
     }
 
+    /// <summary>
+    /// True if <paramref name="password"/> (and Secret Key) unlock this session's vault. Used to
+    /// re-confirm the master password before sensitive actions such as a plaintext export.
+    /// </summary>
+    public static bool VerifyPassword(VaultSession session, VaultHeader header, SecretBuffer password, SecretBuffer? secretKey = null)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(header);
+        ArgumentNullException.ThrowIfNull(password);
+        RequireSameVault(session, header);
+        try
+        {
+            using (VerifyAndCopyVaultKey(session, header, password, secretKey))
+            {
+                return true;
+            }
+        }
+        catch (VaultAuthenticationException)
+        {
+            return false;
+        }
+    }
+
     private static VaultHeader WrapVaultKey(VaultHeader header, SecretBuffer vaultKey, SecretBuffer password, SecretBuffer? secretKey)
     {
         if (header.SecretKeyRequired != secretKey is not null)

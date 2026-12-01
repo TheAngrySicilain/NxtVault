@@ -8,6 +8,9 @@
     <ProjectReference Include="..\Vault.Core\Vault.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="DocumentFormat.OpenXml" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Vault.Import.Tests" />
     <InternalsVisibleTo Include="Vault.Fuzz" />
   </ItemGroup>

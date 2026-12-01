@@ -11,3 +11,5 @@
 *.xlsx binary
 # Byte-exact data files (hash-verified by tests)
 src/Vault.Core/Resources/** -text
+src/Vault.Ipc/Resources/** -text
+tests/**/Fixtures/** -text

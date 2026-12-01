@@ -100,4 +100,9 @@ public interface IFileDialogService
     Task<string?> PickNewVaultPathAsync();
 
     Task<string?> PickExistingVaultAsync();
+
+    /// <summary>CSV, TSV, TXT, XLSX, NxtVault export, SSH key or ssh_config.</summary>
+    Task<string?> PickImportFileAsync();
+
+    Task<string?> PickSavePathAsync(string suggestedName, string extension, string description);
 }

@@ -34,7 +34,7 @@ public sealed partial class VaultView : UserControl
 
     private void UpdateLayoutForSection()
     {
-        var fullWidth = ViewModel.Section is VaultSection.Hosts or VaultSection.Generator or VaultSection.Settings;
+        var fullWidth = VaultViewModel.IsToolSection(ViewModel.Section);
         ListPane.Visibility = Ui.Collapsed(fullWidth);
         ListColumn.Width = fullWidth ? new GridLength(0) : new GridLength(360);
         EmptyDetail.Visibility = Ui.Visible(ViewModel.Detail is null);

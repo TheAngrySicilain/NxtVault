@@ -1,12 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- SharpFuzz harnesses for every parser (Phase 4). Not a test project; run by the fuzz job. -->
+  <!-- SharpFuzz harnesses for every parser. Not a test project; see docs/FUZZING.md. -->
   <PropertyGroup>
     <IsFuzzProject>true</IsFuzzProject>
     <IsTestProject>false</IsTestProject>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
+    <!-- Random is used only to mutate fuzz inputs in smoke mode. -->
+    <NoWarn>$(NoWarn);CA5394</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SharpFuzz" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Vault.Import\Vault.Import.csproj" />
     <ProjectReference Include="..\..\src\Vault.Ipc\Vault.Ipc.csproj" />

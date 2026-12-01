@@ -19,6 +19,8 @@ public enum VaultSection
     Databases,
     Hosts,
     Generator,
+    Import,
+    Export,
     Settings,
     Trash,
 }
@@ -47,13 +49,20 @@ public sealed partial class VaultViewModel : ObservableObject
     [ObservableProperty]
     private ObservableObject? _detail;
 
-    public VaultViewModel(VaultSessionService session, IClipboardService clipboard)
+    public VaultViewModel(VaultSessionService session, IClipboardService clipboard, IFileDialogService files)
     {
         _session = session;
         _clipboard = clipboard;
         Hosts = new HostsViewModel(session, clipboard);
         Generator = new GeneratorViewModel(clipboard, session);
         Settings = new SettingsViewModel(session);
+        Import = new ImportViewModel(session, files);
+        Import.Imported += (_, _) =>
+        {
+            Refresh();
+            Hosts.Refresh();
+        };
+        Export = new ExportViewModel(session, files);
         Refresh();
     }
 
@@ -64,6 +73,10 @@ public sealed partial class VaultViewModel : ObservableObject
     public GeneratorViewModel Generator { get; }
 
     public SettingsViewModel Settings { get; }
+
+    public ImportViewModel Import { get; }
+
+    public ExportViewModel Export { get; }
 
     public IReadOnlyList<string> Environments { get; } = ["", "prod", "staging", "dev"];
 
@@ -108,6 +121,8 @@ public sealed partial class VaultViewModel : ObservableObject
             VaultSection.Hosts => Hosts,
             VaultSection.Generator => Generator,
             VaultSection.Settings => Settings,
+            VaultSection.Import => Import,
+            VaultSection.Export => Export,
             _ => null,
         };
         if (value == VaultSection.Hosts)
@@ -146,7 +161,7 @@ public sealed partial class VaultViewModel : ObservableObject
     {
         var store = _session.Store;
         Items.Clear();
-        if (store is null || Section is VaultSection.Hosts or VaultSection.Generator or VaultSection.Settings)
+        if (store is null || IsToolSection(Section))
         {
             return;
         }
@@ -183,6 +198,9 @@ public sealed partial class VaultViewModel : ObservableObject
 
         OnPropertyChanged(nameof(IssuesBanner));
     }
+
+    public static bool IsToolSection(VaultSection section) =>
+        section is VaultSection.Hosts or VaultSection.Generator or VaultSection.Settings or VaultSection.Import or VaultSection.Export;
 
     private void OpenEditor(ItemEditorViewModel editor)
     {

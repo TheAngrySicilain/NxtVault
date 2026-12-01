@@ -1,0 +1,5 @@
+name,url,username,password,note
+example.com,https://login.example.com/,alice@example.test,Fake-Chrome-Pw-1,
+"Bank, Inc.",https://bank.example.com/signin,alice,"Fake ""quoted"" pw,2","multi
+line note"
+forum.example.org,https://forum.example.org/login,alice_forum,=FAKE+formula-looking-pw,

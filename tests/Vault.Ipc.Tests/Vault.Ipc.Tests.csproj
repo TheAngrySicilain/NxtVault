@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Windows: exercises the real named pipe server and the native host relay. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Vault.Ipc\Vault.Ipc.csproj" />
+    <ProjectReference Include="..\..\src\Vault.NativeHost\Vault.NativeHost.csproj" />
   </ItemGroup>
 </Project>

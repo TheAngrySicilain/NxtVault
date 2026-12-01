@@ -112,6 +112,43 @@ and no sync in v1.
    local state that belongs to the app, not to the storage library. Until then an attacker with
    write access can swap in an older genuine vault file undetected.
 
+## 10. Phase 5 notes (native host and IPC)
+
+- Layers a local attacker must defeat to get a password over IPC: (1) Chrome's `allowed_origins`
+  plus the host's own origin allow list, (2) pipe ACL (current user only, NETWORK denied),
+  (3) app-side check that the client is our `VaultHost.exe` (path; signature when signed),
+  (4) pairing key from a user-confirmed 6-word code, (5) per-session AES-GCM with strict sequence
+  numbers, (6) vault unlocked, (7) app-side origin rules (https, same eTLD+1, re-checked at fill).
+- Pipe squatting is detected (`FILE_FLAG_FIRST_PIPE_INSTANCE`): if another process owns the name,
+  the app disables browser integration instead of joining it; the host also verifies the server is
+  `Vault.App.exe`. Even a squatter that got frames would only see ciphertext.
+- The native host never parses message content beyond the 64 KiB size check and never writes
+  anything but frames to stdout.
+- `logins` never returns secrets; item ids never leave the app (opaque per-session handles).
+- Pairing prompts are rate-limited (one pending, 10 s cooldown, 2-minute timeout) so a hostile
+  local process cannot spam approval dialogs.
+- Residual: malware running as the same user could patch `VaultHost.exe` in a per-user install
+  directory; when unsigned (dev builds) only the path is checked. Same-user malware is out of scope
+  (§3); signed releases (Phase 7) close the gap.
+
+## 9. Phase 4 notes (import / export)
+
+- All importers are fed from a single size-checked byte buffer (32 MiB) and enforce row (100 000),
+  column (64) and cell (64 KiB) limits; SSH keys 64 KiB, ssh_config 1 MiB / 10 000 hosts.
+- Nothing is ever evaluated: CSV/XLSX formulas are plain text (XLSX: only the cached value is read),
+  macros are never touched, ssh_config `Include` is never followed, `Match` is never evaluated.
+- XLSX: Open XML SDK in read-only mode with `MaxCharactersInPart` (zip-bomb guard); any exception
+  from the third-party parser becomes `ImportFormatException`.
+- SSH keys: only public blobs are parsed (bounds-checked); private keys are stored verbatim and never
+  decrypted by the importer.
+- Error and warning messages report row numbers, never cell contents.
+- Imports are all-or-nothing (single transaction); imported records always get fresh random ids.
+- Plaintext CSV export requires re-entering the master password plus an explicit acknowledgement and
+  guards against CSV/formula injection.
+- Deleting the plaintext source is best effort (overwrite + delete); the UI states that SSDs, synced
+  folders and shadow copies may keep the data.
+- Fuzzing: see `docs/FUZZING.md`.
+
 ## 8. Phase 3 notes (desktop app)
 
 - Whole main window is excluded from capture (`WDA_EXCLUDEFROMCAPTURE`), so screenshots, recording

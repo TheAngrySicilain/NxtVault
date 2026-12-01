@@ -341,6 +341,137 @@ public sealed class VaultStore : IDisposable
 
     public string CreateBackup(string backupDirectory, int keep = 10) => _db.CreateBackup(backupDirectory, keep);
 
+    // ---------------- Import / export ----------------
+
+    /// <summary>Re-checks the master password (and Secret Key) without changing anything.</summary>
+    public bool VerifyPassword(SecretBuffer password, SecretBuffer? secretKey = null)
+    {
+        RequireUnlocked();
+        return VaultCrypto.VerifyPassword(_session, Header, password, secretKey);
+    }
+
+    /// <summary>
+    /// Imports in one transaction: new items, updates to existing items (merges), hosts and links.
+    /// New items and hosts must carry fresh random ids. Nothing is written if anything fails.
+    /// </summary>
+    public void ImportBatch(IReadOnlyList<VaultItem> newItems, IReadOnlyList<VaultItem> updatedItems, IReadOnlyList<Host> hosts, IReadOnlyList<HostLink> links)
+    {
+        ArgumentNullException.ThrowIfNull(newItems);
+        ArgumentNullException.ThrowIfNull(updatedItems);
+        ArgumentNullException.ThrowIfNull(hosts);
+        ArgumentNullException.ThrowIfNull(links);
+        RequireUnlocked();
+
+        var now = Now();
+        var rows = new List<StoredItem>();
+        var prepared = new List<VaultItem>();
+        var batchIds = new HashSet<Guid>();
+        foreach (var item in newItems)
+        {
+            if (item.Id == Guid.Empty || _items.ContainsKey(item.Id) || !batchIds.Add(item.Id))
+            {
+                throw new ArgumentException("Imported items need new, unique ids.", nameof(newItems));
+            }
+
+            var withMeta = item with { Payload = item.Payload with { Meta = new ItemMeta { CreatedAt = now, ModifiedAt = now } } };
+            using var plaintext = PayloadSerializer.Serialize(withMeta.Payload);
+            rows.Add(new StoredItem(_session.EncryptItem(item.Id, item.Type, plaintext.ReadOnlySpan), now, now, null));
+            prepared.Add(withMeta);
+        }
+
+        foreach (var item in updatedItems)
+        {
+            if (!batchIds.Add(item.Id))
+            {
+                throw new ArgumentException("An item appears more than once in the import.", nameof(updatedItems));
+            }
+
+            var current = RequireItem(item.Id);
+            if (current.Type != item.Type)
+            {
+                throw new ArgumentException("An item's type cannot be changed.", nameof(updatedItems));
+            }
+
+            var meta = current.Payload.Meta with { ModifiedAt = now };
+            var withMeta = item with { Payload = item.Payload with { Meta = meta } };
+            using var plaintext = PayloadSerializer.Serialize(withMeta.Payload);
+            rows.Add(new StoredItem(_session.UpdateItem(_stored[item.Id].Item, plaintext.ReadOnlySpan), meta.CreatedAt, meta.ModifiedAt, meta.DeletedAt));
+            prepared.Add(withMeta);
+        }
+
+        var hostRows = new List<(EncryptedHost, DateTimeOffset)>();
+        var batchHostIds = new HashSet<Guid>();
+        foreach (var host in hosts)
+        {
+            if (host.Id == Guid.Empty || _hosts.ContainsKey(host.Id) || !batchHostIds.Add(host.Id))
+            {
+                throw new ArgumentException("Imported hosts need new, unique ids.", nameof(hosts));
+            }
+
+            using var plaintext = PayloadSerializer.SerializeHost(host);
+            hostRows.Add((_session.EncryptHost(host.Id, plaintext.ReadOnlySpan), now));
+        }
+
+        var knownItems = _items.Keys.Concat(newItems.Select(i => i.Id)).ToHashSet();
+        var knownHosts = _hosts.Keys.Concat(hosts.Select(h => h.Id)).ToHashSet();
+        var linkRows = new List<EncryptedHostLink>();
+        foreach (var link in links)
+        {
+            if (!knownItems.Contains(link.ItemId) || !knownHosts.Contains(link.HostId))
+            {
+                throw new ArgumentException("A link refers to an unknown item or host.", nameof(links));
+            }
+
+            using var plaintext = PayloadSerializer.SerializeLink(link);
+            linkRows.Add(_session.EncryptLink(link.ItemId, link.HostId, plaintext.ReadOnlySpan));
+        }
+
+        _db.ApplyBatch(rows, hostRows, linkRows);
+
+        foreach (var (item, row) in prepared.Zip(rows))
+        {
+            _items[item.Id] = item;
+            _stored[item.Id] = row;
+            Index.Upsert(item);
+        }
+
+        foreach (var host in hosts)
+        {
+            _hosts[host.Id] = host;
+            Index.Upsert(host);
+        }
+
+        foreach (var link in links)
+        {
+            _links[(link.ItemId, link.HostId)] = link;
+            Index.Link(link.ItemId, link.HostId);
+        }
+    }
+
+    /// <summary>All non-trashed items, hosts and links (decrypted) for export or import into another vault.</summary>
+    public (IReadOnlyList<VaultItem> Items, IReadOnlyList<Host> Hosts, IReadOnlyList<HostLink> Links) Snapshot()
+    {
+        RequireUnlocked();
+        return (Items, Hosts, [.. _links.Values.Where(l => _items.TryGetValue(l.ItemId, out var i) && i.Payload.Meta.DeletedAt is null)]);
+    }
+
+    /// <summary>
+    /// Encrypted export (PLAN.md §5.4): a new, independent vault file at <paramref name="path"/>
+    /// protected only by <paramref name="exportPassword"/> (no Secret Key), containing every
+    /// non-trashed item, host and link. Uses exactly the same format and crypto as a vault.
+    /// </summary>
+    public void ExportEncrypted(string path, SecretBuffer exportPassword, KdfParameters? kdf = null)
+    {
+        RequireUnlocked();
+        var (items, hosts, links) = Snapshot();
+        var (export, secretKey) = Create(path, exportPassword, new VaultCreationOptions { Kdf = kdf, UseSecretKey = false }, _time);
+        using (export)
+        {
+            secretKey?.Dispose();
+            export.ImportBatch([.. items.Select(i => i with { Payload = i.Payload with { Meta = new ItemMeta() } })], [], hosts, links);
+        }
+    }
+
     // ---------------- Lock ----------------
 
     /// <summary>Wipes keys, drops all decrypted data and closes the file.</summary>

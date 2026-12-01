@@ -82,7 +82,7 @@ public class EditorAndListTests
     {
         using var h = new Harness();
         await h.CreateVaultAsync();
-        var vault = new VaultViewModel(h.Service, h.Clipboard);
+        var vault = new VaultViewModel(h.Service, h.Clipboard, h.Files);
 
         vault.NewItemCommand.Execute(ItemType.ServerLogin);
         var editor = (ItemEditorViewModel)vault.Detail!;

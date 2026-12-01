@@ -214,6 +214,27 @@ public class PolicyTests
         AutoLockPolicy.ShouldLock(calm with { SystemIdle = TimeSpan.FromHours(9) }, settings with { AutoLockMinutes = 0 }).Should().BeFalse();
     }
 
+    /// <summary>
+    /// Regression: the app locked itself every 2 seconds because it read SessionState (offset 12,
+    /// WTSActive = 0) instead of SessionFlags (offset 16). Bytes captured from a real unlocked
+    /// Windows 11 console session.
+    /// </summary>
+    [Fact]
+    public void Wts_session_info_is_parsed_at_the_right_offset()
+    {
+        var unlocked = Convert.FromHexString("010000000000000001000000000000000100000043006F006E0073006F006C00");
+        WtsSessionInfo.IsLocked(unlocked).Should().BeFalse("SessionFlags = 1 (unlocked), even though SessionState = 0 (active)");
+
+        var locked = (byte[])unlocked.Clone();
+        locked[16] = 0;
+        WtsSessionInfo.IsLocked(locked).Should().BeTrue();
+
+        var unknown = (byte[])unlocked.Clone();
+        unknown[16] = unknown[17] = unknown[18] = unknown[19] = 0xFF;
+        WtsSessionInfo.IsLocked(unknown).Should().BeFalse("unknown state must not lock");
+        WtsSessionInfo.IsLocked(unlocked.AsSpan(0, 12)).Should().BeFalse("truncated data");
+    }
+
     [Fact]
     public void Settings_are_clamped()
     {

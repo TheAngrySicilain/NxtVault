@@ -13,9 +13,13 @@ public sealed partial class SettingsView : UserControl
         ViewModel = viewModel;
         InitializeComponent();
         Loaded += (_, _) => _loaded = true;
+        ViewModel.RefreshPairings();
     }
 
     public SettingsViewModel ViewModel { get; }
+
+    private void OnUnpair(object sender, RoutedEventArgs e) =>
+        ViewModel.RevokePairingCommand.Execute((sender as FrameworkElement)?.Tag as Vault.Ipc.PairingInfo);
 
     private void OnHelloToggled(object sender, RoutedEventArgs e)
     {

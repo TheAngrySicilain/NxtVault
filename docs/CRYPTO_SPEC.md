@@ -27,7 +27,9 @@ described here must update this file in the same commit (CLAUDE.md).
 | Password KDF | **Argon2id v1.3** (`crypto_pwhash_argon2id`) | NSec `PasswordBasedKeyDerivationAlgorithm.Argon2id` | salt 16 B, output 32 B, parallelism 1 (libsodium fixed) |
 | AEAD | **XChaCha20-Poly1305-IETF** | NSec `AeadAlgorithm.XChaCha20Poly1305` | key 32 B, nonce 24 B (random), tag 16 B |
 | Key derivation from keys | **HKDF-SHA-256** (RFC 5869) | `System.Security.Cryptography.HKDF` | output 32 B |
-| Key agreement (IPC, Phase 5) | **X25519** | NSec `KeyAgreementAlgorithm.X25519` | 32 B keys |
+| Key agreement (IPC) | **X25519** | NSec `KeyAgreementAlgorithm.X25519` (WebCrypto in the extension) | 32 B keys |
+| IPC message AEAD | **AES-256-GCM** | `System.Security.Cryptography.AesGcm` (WebCrypto in the extension) | key 32 B, nonce 12 B = counter, tag 16 B |
+| IPC key confirmation | **HMAC-SHA-256** | `System.Security.Cryptography.HMACSHA256` | 32 B |
 | Hash / fingerprints | **SHA-256** | `System.Security.Cryptography.SHA256` | 32 B |
 | Randomness | OS CSPRNG | `RandomNumberGenerator` (BCryptGenRandom) | n/a |
 | Constant-time compare | n/a | `CryptographicOperations.FixedTimeEquals` | n/a |
@@ -305,16 +307,38 @@ interactive guessing.)
   random word (+ log2(10 × words) bits). The wordlist is embedded unmodified and hash-checked.
 - Report entropy as `length × log2(alphabet)` or `words × log2(7776)` (+ digit bits).
 
-## 12. IPC (summary; full spec in `docs/IPC_PROTOCOL.md`, Phase 5)
+## 12. IPC (implemented in Phase 5: `Vault.Core.Ipc`; wire format in `docs/IPC_PROTOCOL.md`)
 
-X25519 key agreement between extension and app, confirmed by a user-compared 6-word code derived
-from the transcript hash; HKDF-SHA256 into two directional XChaCha20-Poly1305 keys; per-direction
-monotonic counters in the AD for replay protection.
+- **Why AES-256-GCM here:** the browser extension can only use WebCrypto, which has no
+  XChaCha20-Poly1305. AES-GCM is safe because every session derives fresh, direction-specific keys
+  and nonces are strict counters (`00000000 || u64 BE seq`, seq ≥ 1), so a (key, nonce) pair is never
+  reused. At-rest encryption stays XChaCha20-Poly1305.
+- **Pairing:** ephemeral X25519 on both sides (app keys live in libsodium memory, never exported).
+  `transcript = SHA-256(L("ipc/pair") || ext_pub || app_pub || ext_nonce || app_nonce || pairing_id)`;
+  `K_pair = HKDF(shared, salt = transcript, info = L("ipc/pair-key"))`;
+  code = `HKDF(shared, transcript, L("ipc/pair-code"), 24)` → six u32 BE mod 7776 → EFF words
+  (≈ 77 bits; modulo bias < 2⁻²⁰ per word, irrelevant for a comparison code). libsodium rejects
+  low-order points (all-zero shared secret).
+- **Key confirmation:** `HMAC-SHA256(K_pair, L("ipc/pair-proof-ext"|"ipc/pair-proof-app"))`, compared in
+  constant time, after the user confirmed the code in both places.
+- **Sessions:** `K_e2a`/`K_a2e = HKDF(K_pair, salt = ext_nonce || app_nonce, info = L("ipc/e2a"|"ipc/a2e"))`;
+  AD = `L("ipc/msg") || pairing_id || u8 direction || u64 BE seq`. Wrong seq, failed tag or a
+  reflected message poisons the channel and closes the connection.
+- **Storage:** `K_pair` in the app is DPAPI-protected (CurrentUser, pairing id as entropy); in the
+  extension it is a non-extractable WebCrypto key (Phase 6).
 
 ## 13. Export (Phase 4)
 
-Encrypted export reuses §4 with its own export password, salt and vault id, and the record
-formats of §6 inside a single file. Specified in full in Phase 4.
+- **Encrypted export** is a complete, independent vault file (§5a) with a new random vault id,
+  its own export password, freshly calibrated (or supplied) KDF parameters and **no Secret Key**,
+  so it can be opened on any device. Every non-trashed item, host and link is re-encrypted under
+  the export vault's keys; because the vault id differs, no ciphertext from the source vault is
+  reused or valid in it. Importing an export opens it like a vault (same checks, same failures)
+  and gives every imported record a fresh random id.
+- **Plaintext CSV** is produced only after the master password (and Secret Key) is re-verified
+  (`VaultCrypto.VerifyPassword`, constant-time comparison of the unwrapped Vault Key). Cells that
+  start with `= + - @ TAB CR` are prefixed with `'` to stop spreadsheet formula execution; the
+  importer strips that prefix again for NxtVault CSV files.
 
 ## 14. Required tests (Phase 1)
 
@@ -335,6 +359,8 @@ formats of §6 inside a single file. Specified in full in Phase 4.
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-11-30 | Initial draft (Phase 0). |
+| 0.6 | 2026-11-30 | Phase 5: IPC crypto (§12), AES-256-GCM and HMAC-SHA256 added to §2 for IPC only. |
+| 0.5 | 2026-11-30 | Phase 4: encrypted export format and plaintext export rules (§13); `VerifyPassword`. |
 | 0.4 | 2026-11-30 | Phase 3: Windows Hello implemented (§7 notes, 24 h re-enrol rule, enrolment encoding). |
 | 0.3 | 2026-11-30 | Phase 2: vault file format and hardening (§5a), payload encoding. No change to cryptographic formats. |
 | 0.2 | 2026-11-30 | Phase 1 implementation details: calibration by linear scaling; Secret Key text = 26 + 4 check chars; password-change/re-key verify the current password; size limits; session key storage; generator options. No change to formats or derivations. |

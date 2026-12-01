@@ -30,6 +30,7 @@ extension/playwright-report/
 *.snk
 *.pem
 !tests/**/fixtures/**/*.pem
+!tests/**/Fixtures/**/*.pem
 .env
 .env.*
 

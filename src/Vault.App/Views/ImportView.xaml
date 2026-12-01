@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Vault.App.Views.ImportView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Vault.App.Views"
+    xmlns:vm="using:Vault.Presentation.ViewModels">
+  <ScrollViewer Padding="24,16">
+    <StackPanel MaxWidth="900" Spacing="12" HorizontalAlignment="Left">
+      <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Import" />
+      <InfoBar Severity="Error" IsClosable="False" IsOpen="{x:Bind local:Ui.HasText(ViewModel.Error), Mode=OneWay}" Message="{x:Bind ViewModel.Error, Mode=OneWay}" />
+
+      <!-- Step 1: choose -->
+      <StackPanel Spacing="10" Visibility="{x:Bind local:Ui.VisibleIfStep(ViewModel.Step, vm:ImportStep.Choose), Mode=OneWay}">
+        <TextBlock TextWrapping="Wrap" Opacity="0.8"
+                   Text="Import from a browser's password export (Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari), Bitwarden or LastPass CSV, any CSV / TSV / TXT / Excel file, an NxtVault export, an SSH key (OpenSSH, PEM, PuTTY .ppk, .pub) or an ssh_config file." />
+        <Button Style="{StaticResource AccentButtonStyle}" Content="Choose file…" Command="{x:Bind ViewModel.PickFileCommand}" />
+        <TextBlock Text="{x:Bind ViewModel.DetectedText, Mode=OneWay}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Ui.Visible(ViewModel.NeedsExportPassword), Mode=OneWay}">
+          <PasswordBox Width="280" PlaceholderText="Export password" Password="{x:Bind ViewModel.ExportPassword, Mode=TwoWay}" />
+          <Button Content="Open export" Command="{x:Bind ViewModel.OpenEncryptedCommand}" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Step 2: map -->
+      <StackPanel Spacing="10" Visibility="{x:Bind local:Ui.VisibleIfStep(ViewModel.Step, vm:ImportStep.Map), Mode=OneWay}">
+        <TextBlock Text="{x:Bind ViewModel.DetectedText, Mode=OneWay}" TextWrapping="Wrap" />
+        <ComboBox Header="Worksheet" ItemsSource="{x:Bind ViewModel.Sheets}" SelectedItem="{x:Bind ViewModel.SelectedSheet, Mode=TwoWay}"
+                  Visibility="{x:Bind local:Ui.Visible(HasSheets)}" MinWidth="240" />
+        <ComboBox x:Name="TypeBox" Header="Import rows as" ItemsSource="{x:Bind ViewModel.TargetTypes}" SelectionChanged="OnTypeChanged" MinWidth="240" />
+        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Column mapping" />
+        <ItemsControl ItemsSource="{x:Bind ViewModel.Mapping}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MappingRow">
+              <Grid ColumnSpacing="12" Margin="0,2">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="180" />
+                  <ColumnDefinition Width="280" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind Label}" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Bind Options}" SelectedIndex="{x:Bind SelectedIndex, Mode=TwoWay}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Start over" Command="{x:Bind ViewModel.ResetCommand}" />
+          <Button Style="{StaticResource AccentButtonStyle}" Content="Preview" Command="{x:Bind ViewModel.ContinueToReviewCommand}" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Step 3: review -->
+      <StackPanel Spacing="10" Visibility="{x:Bind local:Ui.VisibleIfStep(ViewModel.Step, vm:ImportStep.Review), Mode=OneWay}">
+        <TextBlock>
+          <Run Text="{x:Bind ViewModel.CandidateCount, Mode=OneWay}" /><Run Text=" item(s) found, " />
+          <Run Text="{x:Bind ViewModel.DuplicateCount, Mode=OneWay}" /><Run Text=" look like duplicates." />
+        </TextBlock>
+        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Preview (first 20, secrets hidden)" />
+        <ItemsControl ItemsSource="{x:Bind ViewModel.Preview}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PreviewRow">
+              <Grid ColumnSpacing="12" Padding="0,3">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="50" />
+                  <ColumnDefinition Width="220" />
+                  <ColumnDefinition Width="300" />
+                  <ColumnDefinition Width="90" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind SourceRow}" Opacity="0.6" />
+                <TextBlock Grid.Column="1" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Text="{x:Bind Detail}" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="3" Text="{x:Bind SecretMask}" />
+                <TextBlock Grid.Column="4" Text="{x:Bind Status}" Opacity="0.8" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Expander Header="Warnings" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+          <ItemsControl ItemsSource="{x:Bind ViewModel.Warnings}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{x:Bind}" TextWrapping="Wrap" FontSize="12" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Expander>
+        <RadioButtons x:Name="DuplicateChoice" Header="Duplicates (same site and username, or same host and username)" SelectionChanged="OnDuplicateChoice" SelectedIndex="0">
+          <x:String>Skip them</x:String>
+          <x:String>Merge into the existing item (imported values win, lists combined)</x:String>
+          <x:String>Keep both</x:String>
+        </RadioButtons>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Back" Command="{x:Bind ViewModel.BackCommand}" />
+          <Button Style="{StaticResource AccentButtonStyle}" Content="Import" Command="{x:Bind ViewModel.ImportCommand}" />
+        </StackPanel>
+        <TextBlock FontSize="12" Opacity="0.7" TextWrapping="Wrap" Text="Everything is imported in one step: if anything fails, nothing is changed." />
+      </StackPanel>
+
+      <!-- Step 4: done -->
+      <StackPanel Spacing="10" Visibility="{x:Bind local:Ui.VisibleIfStep(ViewModel.Step, vm:ImportStep.Done), Mode=OneWay}">
+        <InfoBar Severity="Success" IsClosable="False" IsOpen="True" Message="{x:Bind ViewModel.Summary, Mode=OneWay}" />
+        <StackPanel Spacing="8" Visibility="{x:Bind local:Ui.Visible(ViewModel.IsPlaintextSource), Mode=OneWay}">
+          <InfoBar Severity="Warning" IsClosable="False" IsOpen="True" Title="The file you imported is NOT encrypted"
+                   Message="It contains your passwords in plain text. Delete it now. On SSDs, cloud-synced folders and backups the data may survive deletion, so also empty the Recycle Bin and do not keep exports in synced folders." />
+          <Button Content="Overwrite and delete the source file" Command="{x:Bind ViewModel.DeleteSourceCommand}"
+                  IsEnabled="{x:Bind local:Ui.Not(ViewModel.SourceDeleted), Mode=OneWay}" />
+          <TextBlock Text="Source file deleted." Visibility="{x:Bind local:Ui.Visible(ViewModel.SourceDeleted), Mode=OneWay}" />
+        </StackPanel>
+        <Button Content="Import another file" Command="{x:Bind ViewModel.ResetCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

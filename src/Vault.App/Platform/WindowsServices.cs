@@ -163,6 +163,39 @@ internal sealed class FileDialogService(Window window) : IFileDialogService
         return file.Path;
     }
 
+    public async Task<string?> PickImportFileAsync()
+    {
+        var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+        foreach (var extension in new[] { ".csv", ".tsv", ".txt", ".xlsx", ".xlsm", ".nxtvault", ".pub", ".ppk", ".pem", ".key", ".conf", "*" })
+        {
+            picker.FileTypeFilter.Add(extension);
+        }
+
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(window));
+        var file = await picker.PickSingleFileAsync();
+        return file?.Path;
+    }
+
+    public async Task<string?> PickSavePathAsync(string suggestedName, string extension, string description)
+    {
+        var picker = new FileSavePicker { SuggestedFileName = suggestedName, SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+        picker.FileTypeChoices.Add(description, [extension]);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(window));
+        var file = await picker.PickSaveFileAsync();
+        if (file is null)
+        {
+            return null;
+        }
+
+        // The picker creates an empty placeholder; exports must create the file themselves.
+        if (new FileInfo(file.Path).Length == 0)
+        {
+            File.Delete(file.Path);
+        }
+
+        return file.Path;
+    }
+
     public async Task<string?> PickExistingVaultAsync()
     {
         var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
@@ -182,7 +215,6 @@ internal sealed class IdleMonitor
 {
     private const int WtsSessionInfoEx = 25;
     private const int WtsCurrentSession = -1;
-    private const int WtsSessionStateLock = 0;
 
     private readonly DispatcherQueueTimer _timer;
     private readonly AppWindow _appWindow;
@@ -231,8 +263,9 @@ internal sealed class IdleMonitor
 
         try
         {
-            // WTSINFOEXW { DWORD Level; WTSINFOEX_LEVEL1_W { ULONG SessionId; INT SessionState; LONG SessionFlags; ... } }
-            return bytes >= 16 && Marshal.ReadInt32(buffer, 0) == 1 && Marshal.ReadInt32(buffer, 12) == WtsSessionStateLock;
+            var info = new byte[Math.Clamp(bytes, 0, 64)];
+            Marshal.Copy(buffer, info, 0, info.Length);
+            return WtsSessionInfo.IsLocked(info);
         }
         finally
         {

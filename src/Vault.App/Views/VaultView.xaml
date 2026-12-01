@@ -34,6 +34,10 @@
       <NavigationViewItem Content="Generator" Tag="Generator">
         <NavigationViewItem.Icon><FontIcon Glyph="&#xE8D7;" /></NavigationViewItem.Icon>
       </NavigationViewItem>
+      <NavigationViewItem Content="Import" Tag="Import" Icon="Import" />
+      <NavigationViewItem Content="Export" Tag="Export">
+        <NavigationViewItem.Icon><FontIcon Glyph="&#xEDE1;" /></NavigationViewItem.Icon>
+      </NavigationViewItem>
       <NavigationViewItem Content="Trash" Tag="Trash" Icon="Delete" />
     </NavigationView.MenuItems>
     <NavigationView.FooterMenuItems>

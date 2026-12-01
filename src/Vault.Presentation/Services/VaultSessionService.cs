@@ -37,6 +37,9 @@ public sealed class VaultSessionService(
 
     public VaultStore? Store { get; private set; }
 
+    /// <summary>Browser pairings (set by the app when the IPC server is running).</summary>
+    public Vault.Ipc.IPairingStore? Pairings { get; set; }
+
     /// <summary>Tests only: fixed KDF cost instead of per-machine calibration.</summary>
     internal KdfParameters? KdfOverride { get; set; }
 
@@ -313,6 +316,20 @@ public sealed class VaultSessionService(
         using var secretKey = store.Header.SecretKeyRequired ? secretKeys.Load(store.Header.VaultId) : null;
         store.Rekey(pw, secretKey);
         sessionSecrets.Delete(store.Header.VaultId);
+    }
+
+    /// <summary>Re-confirms the master password (e.g. before a plaintext export).</summary>
+    public bool VerifyMasterPassword(string password)
+    {
+        var store = RequireStore();
+        if (string.IsNullOrEmpty(password))
+        {
+            return false;
+        }
+
+        using var pw = PasswordEncoding.FromChars(password);
+        using var secretKey = store.Header.SecretKeyRequired ? secretKeys.Load(store.Header.VaultId) : null;
+        return store.VerifyPassword(pw, secretKey);
     }
 
     public string BackupNow()

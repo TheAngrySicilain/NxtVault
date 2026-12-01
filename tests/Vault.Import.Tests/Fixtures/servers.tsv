@@ -1,0 +1,4 @@
+Name	Hostname	IP Address	Port	User	Password	Environment	Notes
+prod-db-01	db01.internal.example.test	10.0.4.17, 2001:db8::5	22	root	Fake-Root-Pw-1	prod	primary database
+staging-web	web.staging.example.test	198.51.100.20	2222	deploy	Fake-Deploy-Pw-2	staging
+bad-row	bad.example.test	10.1, not-an-ip	99999	admin	Fake-Pw-3	dev	invalid ip and port should be skipped with warnings

@@ -32,6 +32,24 @@ public static class UnlockThrottle
     }
 }
 
+/// <summary>
+/// Parses <c>WTSINFOEXW</c> from <c>WTSQuerySessionInformation(WTSSessionInfoEx)</c>.
+/// Layout: <c>DWORD Level</c>, then the 8-byte-aligned union <c>WTSINFOEX_LEVEL1_W</c> at offset 8:
+/// <c>ULONG SessionId</c> (8), <c>WTS_CONNECTSTATE_CLASS SessionState</c> (12), <c>LONG SessionFlags</c> (16).
+/// SessionFlags: 0 = WTS_SESSIONSTATE_LOCK, 1 = WTS_SESSIONSTATE_UNLOCK, -1 = unknown.
+/// </summary>
+public static class WtsSessionInfo
+{
+    private const int FlagsOffset = 16;
+    private const int SessionStateLock = 0;
+
+    /// <summary>True only when Windows explicitly reports the session as locked.</summary>
+    public static bool IsLocked(ReadOnlySpan<byte> info) =>
+        info.Length >= FlagsOffset + 4
+        && System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(info) == 1
+        && System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(info[FlagsOffset..]) == SessionStateLock;
+}
+
 /// <summary>Signals sampled by the platform's idle monitor (PLAN.md §2.3).</summary>
 public sealed record IdleSample(TimeSpan SystemIdle, bool WorkstationLocked, bool WindowMinimized, TimeSpan SinceLastSample);
 

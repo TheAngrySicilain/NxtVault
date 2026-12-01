@@ -2,12 +2,16 @@
   <!-- Launched by Chrome/Edge via native messaging. Relays ciphertext only. Native AOT (PLAN.md §4, Phase 5). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>VaultHost</AssemblyName>
     <RootNamespace>Vault.NativeHost</RootNamespace>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vault.Ipc.Tests" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Vault.Core\Vault.Core.csproj" />
     <ProjectReference Include="..\Vault.Ipc\Vault.Ipc.csproj" />

@@ -336,6 +336,31 @@ public sealed class VaultDatabase : IDisposable
         tx.Commit();
     }
 
+    /// <summary>Writes many items, hosts and links in one transaction (imports: all or nothing).</summary>
+    public void ApplyBatch(IReadOnlyList<StoredItem> items, IReadOnlyList<(EncryptedHost Host, DateTimeOffset ModifiedAt)> hosts, IReadOnlyList<EncryptedHostLink> links)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(hosts);
+        ArgumentNullException.ThrowIfNull(links);
+        using var tx = _connection.BeginTransaction();
+        foreach (var item in items)
+        {
+            UpsertItem(tx, item);
+        }
+
+        foreach (var (host, modifiedAt) in hosts)
+        {
+            UpsertHost(tx, host, modifiedAt);
+        }
+
+        foreach (var link in links)
+        {
+            UpsertLink(tx, link);
+        }
+
+        tx.Commit();
+    }
+
     // ---------------- Backups ----------------
 
     /// <summary>

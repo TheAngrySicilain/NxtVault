@@ -147,6 +147,31 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string? VaultPath => _session.Store?.FilePath;
 
+    /// <summary>Paired browser extensions (IPC_PROTOCOL §4). Ids are shown shortened; they are not secret.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<Vault.Ipc.PairingInfo> Pairings { get; } = [];
+
+    public void RefreshPairings()
+    {
+        Pairings.Clear();
+        foreach (var pairing in _session.Pairings?.List() ?? [])
+        {
+            Pairings.Add(pairing);
+        }
+    }
+
+    [RelayCommand]
+    private void RevokePairing(Vault.Ipc.PairingInfo? pairing)
+    {
+        if (pairing is null || _session.Pairings is null)
+        {
+            return;
+        }
+
+        _session.Pairings.Delete(Convert.FromBase64String(pairing.PairingId));
+        RefreshPairings();
+        Status = "The browser extension was unpaired. It must be paired again to fill passwords.";
+    }
+
     [RelayCommand]
     private void SaveSettings()
     {
@@ -540,7 +565,7 @@ public sealed partial class ShellViewModel : ObservableObject
         _session = session;
         _clipboard = clipboard;
         _files = files;
-        session.Unlocked += (_, _) => Current = new VaultViewModel(_session, _clipboard);
+        session.Unlocked += (_, _) => Current = new VaultViewModel(_session, _clipboard, _files);
         session.Locked += (_, _) => ShowUnlock();
     }
 

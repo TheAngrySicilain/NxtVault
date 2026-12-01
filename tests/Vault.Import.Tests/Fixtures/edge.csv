@@ -1,0 +1,3 @@
+name,url,username,password
+mail.example.com,https://mail.example.com/,bob@example.test,Fake-Edge-Pw-1
+shop.example.com,https://shop.example.com/account,bob,Fake-Edge-Pw-2

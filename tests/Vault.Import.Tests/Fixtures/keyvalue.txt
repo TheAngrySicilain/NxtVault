@@ -1,0 +1,11 @@
+Title: Home router
+URL: https://192.0.2.1
+Username: admin
+Password: Fake-Router-Pw-1
+Notes: Located in the hallway closet.
+  Firmware updated monthly.
+
+Title: NAS
+URL: https://nas.example.test:5001
+Username: erin
+Password: Fake-NAS-Pw-2

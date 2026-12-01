@@ -113,6 +113,10 @@ internal sealed class FakeFiles : IFileDialogService
     public Task<string?> PickNewVaultPathAsync() => Task.FromResult(Next);
 
     public Task<string?> PickExistingVaultAsync() => Task.FromResult(Next);
+
+    public Task<string?> PickImportFileAsync() => Task.FromResult(Next);
+
+    public Task<string?> PickSavePathAsync(string suggestedName, string extension, string description) => Task.FromResult(Next);
 }
 
 /// <summary>Everything a test needs, with a temp folder that is deleted afterwards.</summary>

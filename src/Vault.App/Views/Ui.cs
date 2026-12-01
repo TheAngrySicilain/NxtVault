@@ -19,6 +19,8 @@ public static class Ui
     public static bool HasText(string? value) => !string.IsNullOrEmpty(value);
 
     public static bool Not(bool value) => !value;
+
+    public static Visibility VisibleIfStep(ImportStep current, ImportStep wanted) => Visible(current == wanted);
 }
 
 internal static class ViewFactory
@@ -32,6 +34,8 @@ internal static class ViewFactory
         HostsViewModel vm => new HostsView(vm),
         GeneratorViewModel vm => new GeneratorView(vm),
         SettingsViewModel vm => new SettingsView(vm),
+        ImportViewModel vm => new ImportView(vm),
+        ExportViewModel vm => new ExportView(vm),
         _ => null,
     };
 }

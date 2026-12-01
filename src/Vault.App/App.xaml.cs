@@ -42,10 +42,12 @@ public partial class App : Application
         _window.Initialize(_shell);
         ScreenCapture.Exclude(_window);
         _idle = new IdleMonitor(dispatcher, _window.AppWindow, _shell.OnIdleSample);
+        var ipc = IpcHosting.TryStart(session, _window, dispatcher, out _);
         _window.Closed += (_, _) =>
         {
             _idle.Stop();
             _shell.Lock();
+            ipc?.DisposeAsync().AsTask().GetAwaiter().GetResult();
         };
 
         _shell.Start();

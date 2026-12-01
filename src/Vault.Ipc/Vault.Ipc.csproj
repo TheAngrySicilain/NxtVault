@@ -9,6 +9,10 @@
     <ProjectReference Include="..\Vault.Core\Vault.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Public Suffix List (publicsuffix.org, MPL-2.0), embedded unmodified. Byte-exact via .gitattributes. -->
+    <EmbeddedResource Include="Resources\public_suffix_list.dat" LogicalName="Vault.Ipc.Resources.public_suffix_list.dat" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Vault.Ipc.Tests" />
     <InternalsVisibleTo Include="Vault.Fuzz" />
   </ItemGroup>

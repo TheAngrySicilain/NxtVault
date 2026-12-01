@@ -1,0 +1,22 @@
+# Fake ssh config for tests
+Include ~/.ssh/config.d/*
+
+Host *
+    ServerAliveInterval 60
+
+Host prod-db-01 db01
+    HostName 10.0.4.17
+    User deploy
+    Port 2222
+    IdentityFile ~/.ssh/id_ed25519_fake
+
+Host bastion
+    HostName bastion.example.test
+    User jump
+    IdentityFile "C:\Users\fake\.ssh\missing_key"
+
+Match host *.example.test
+    User ignored
+
+Host staging-*
+    User nobody
