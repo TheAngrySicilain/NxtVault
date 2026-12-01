@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Message contracts, pairing, pipe protocol. Depends on Vault.Core only. AOT-safe for the native host. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Vault.Ipc</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Vault.Core\Vault.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vault.Ipc.Tests" />
+    <InternalsVisibleTo Include="Vault.Fuzz" />
+  </ItemGroup>
+</Project>

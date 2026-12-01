@@ -1,0 +1,111 @@
+# NxtVault Threat Model
+
+Status: **Draft v0.1** (Phase 0). Review at the end of every phase and before any release.
+
+NxtVault is a local-first, zero-knowledge password manager for Windows: a WinUI 3 desktop app, a
+Chromium (Chrome/Edge) extension, and a native-messaging host that links them. There is no server
+and no sync in v1.
+
+## 1. Assets
+
+| Asset | Sensitivity | Where it lives |
+|---|---|---|
+| Master password | Critical | Only in the user's head; in process memory briefly during unlock |
+| Secret Key (optional, 128-bit) | Critical (with vault file) | Local key file (DPAPI-protected) + printed recovery sheet |
+| Vault Key (VK) and derived subkeys | Critical | Process memory while unlocked only |
+| Per-item keys | Critical | Wrapped in the vault file; plaintext in memory only while an item is open |
+| Item contents: passwords, TOTP secrets, SSH private keys and passphrases, API secrets, notes | Critical | Encrypted in the vault file; plaintext in memory only while needed |
+| Item metadata: titles, URLs, usernames, **hostnames, IP addresses, ports** | High (reveals infrastructure) | Encrypted in the vault file, same as secrets |
+| Extension pairing key | High | Desktop app (encrypted in vault) + `chrome.storage.session`/local in extension |
+| Code-signing key | Critical (supply chain) | CI secret store only, never in repo |
+
+## 2. Trust boundaries
+
+```
+ Web page (untrusted) ──► content script ──► extension service worker ──► Chrome native messaging
+                                                                                 │
+                                    VaultHost.exe (sees ciphertext only) ◄───────┘
+                                                 │  named pipe (current-user ACL, caller signature check)
+                                                 ▼
+                                Vault.App (holds unlocked vault) ──► Vault.Core (all crypto)
+                                                 │
+                                                 ▼
+                                     Vault file on disk (SQLite, encrypted fields)
+```
+
+1. **Web page ↔ extension.** Pages are hostile. They can spoof forms, use look-alike domains,
+   embed cross-origin iframes, hide fields, and try to trigger fills.
+2. **Extension ↔ native host ↔ app.** Any local process running as the same user can try to
+   connect to the pipe or impersonate the host. All messages are end-to-end encrypted between the
+   paired extension and the app, so the host and the pipe carry only ciphertext.
+3. **App ↔ disk.** The vault file can be copied, tampered with or rolled back by anyone with
+   file access.
+4. **Import files.** Hostile input (CSV/TSV/TXT/XLSX/SSH key/ssh_config).
+5. **Build and update pipeline.** Dependencies, CI and the update channel.
+
+## 3. Adversaries and what we promise
+
+### In scope (we defend against these)
+
+| # | Adversary | Goal | Main mitigations |
+|---|---|---|---|
+| A1 | **Thief with the vault file** (stolen laptop, backup, cloud copy) | Recover secrets offline | Argon2id with tuned high cost; every sensitive field AEAD-encrypted; optional Secret Key makes offline guessing infeasible even with a weak password; KDF parameter floor (no downgrade) |
+| A2 | **File tamperer** | Make the app accept modified data, swap ciphertexts between items, downgrade KDF | AEAD with associated data binding vault id + item id + type + format version; header bound into vault-key wrap AD; KDF floor; tamper tests |
+| A3 | **Other Windows user on the same PC** | Read vault or talk to the app | Vault file in the user profile with default ACLs; pipe ACL = current user SID only; DPAPI CurrentUser for local key material |
+| A4 | **Malicious website** | Harvest credentials via autofill, phishing look-alikes, invisible iframes | Fill only on explicit user action; exact https scheme + eTLD+1 match (Public Suffix List); no fill in cross-origin iframes, over http, or into hidden fields |
+| A5 | **Rogue extension / local process impersonating the extension or the app** | Get credentials over IPC | `allowed_origins` = our extension ID only; pairing with X25519 + user-confirmed code; per-message AEAD + replay counters; caller process path + Authenticode check on the pipe |
+| A6 | **Network attacker** | Anything | No network in v1. Later opt-in features (breach check, update check) use TLS and never send secrets (k-anonymity for breach check, signed manifest for updates) |
+| A7 | **Hostile import file** | Crash, hang, code execution, formula injection | Size and row limits, no formula evaluation, no macros, no XML DTDs, fuzzing (SharpFuzz) |
+| A8 | **Shoulder-surfer / screen recorder / clipboard snooper** | Read secrets off screen or clipboard | Secrets masked by default; `WDA_EXCLUDEFROMCAPTURE`; clipboard excluded from history and roaming, cleared after 30 s if unchanged |
+| A9 | **Online guesser at the unlock screen** | Guess master password interactively | Argon2id cost per attempt + rising delay after failures |
+| A10 | **Brute-force against a stolen *unlocked-then-locked* machine** (memory dump after lock) | Find keys in RAM | Keys wiped on lock (`ZeroMemory`, libsodium secure memory); plaintext lifetimes kept short. Best effort; see limits below |
+
+### Out of scope (stated honestly)
+
+| Adversary | Why we can't fully defend |
+|---|---|
+| **Malware running as the same user while the vault is unlocked** (keyloggers, memory scrapers, injected DLLs) | It can read what the user sees and what the process holds. We reduce exposure (short lifetimes, capture blocking) but cannot prevent it. |
+| **Compromised OS, kernel or administrator** | Can read any process memory, install drivers, replace binaries. |
+| **User exporting to plaintext CSV and leaving it around** | We warn, require re-entering the master password, and offer delete-after-import, but cannot control the file afterwards. Secure deletion on SSDs cannot be guaranteed. |
+| **Physical attacks on a running, unlocked machine** (cold boot, DMA) | Mitigated by OS features (BitLocker, Kernel DMA protection), not by us. |
+| **A weak master password without the Secret Key** | Argon2id slows guessing but cannot save a password like `summer2024`. We show a strength meter and recommend the Secret Key. |
+| **Rollback to an older, validly encrypted vault file** | An attacker with file write access can replace the vault with an older genuine copy. We keep a monotonic counter in the DPAPI-protected local state to *detect* this on the same machine (Phase 2), but cannot prevent it across machines. |
+
+## 4. Known residual risks and limits
+
+- **.NET strings cannot be reliably wiped.** Secrets shown in WinUI text boxes become managed
+  strings. We keep secrets in `byte[]`/`SecretBuffer` wherever possible, avoid string
+  conversions in Core, and never log them.
+- **GC may copy managed arrays** before they are pinned. `SecretBuffer` allocates pinned arrays
+  from the start; long-lived keys live in libsodium-managed memory (NSec `Key`).
+- **Windows Hello unlock** stores a second copy of the Vault Key wrapped by a key derived from a
+  TPM-backed Hello signature. Anyone who can get Windows Hello to sign as the user (the user
+  themselves, or malware while the user approves a Hello prompt) can unlock. We limit this with
+  a forced master-password unlock after reboot and at least every 7 days.
+- **`item_hosts` link table** reveals *which* items share a host (not what the host is). Accepted
+  trade-off (PLAN.md §3.3).
+- **Item sizes.** Ciphertext length leaks approximate plaintext length. Payloads are padded to
+  256-byte buckets to blur this.
+- **Timestamps and item types** are plaintext by design (needed for sorting and migrations).
+
+## 5. Security requirements traced to mitigations
+
+| Requirement | Enforced by |
+|---|---|
+| No custom crypto | `docs/CRYPTO_SPEC.md`; code review; analyzers CA5350/5351/5394 as errors |
+| No `System.Random` | Analyzer CA5394 (error) + architecture test |
+| Crypto only in Vault.Core | Dependency rule + architecture tests |
+| Every sensitive field encrypted | Phase 2 raw-database scan test |
+| Secrets never logged | Code review; no logging framework in Core; Phase 8 log scan test |
+| Hostile input handling | Limits + fuzzing (Phase 4) + malicious IPC client test (Phase 5) |
+| No network by default | Architecture test (Phase 8: no `HttpClient` outside opt-in features) |
+| Supply chain | Central package versions, lock files, NuGet audit, pinned CI actions, Dependabot, CodeQL |
+
+## 6. Open questions (resolve before the phase that needs them)
+
+1. Exactly how "master password required after restart" is enforced for Windows Hello
+   (Phase 3). Proposal in CRYPTO_SPEC §7.
+2. Extension-side storage of the pairing key: `chrome.storage.session` (lost on browser restart,
+   needs re-pairing confirmation) vs. `chrome.storage.local` (persists, readable by anyone with
+   profile access). Decide in Phase 5.
+3. Rollback detection counter design (Phase 2).

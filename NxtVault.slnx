@@ -1,0 +1,35 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="ARM64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/Vault.Core/Vault.Core.csproj" />
+    <Project Path="src/Vault.Storage/Vault.Storage.csproj" />
+    <Project Path="src/Vault.Import/Vault.Import.csproj" />
+    <Project Path="src/Vault.Ipc/Vault.Ipc.csproj" />
+    <Project Path="src/Vault.App/Vault.App.csproj">
+      <Platform Solution="*|Any CPU" Project="x64" />
+      <Platform Solution="*|x64" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+    </Project>
+    <Project Path="src/Vault.NativeHost/Vault.NativeHost.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Vault.Architecture.Tests/Vault.Architecture.Tests.csproj" />
+    <Project Path="tests/Vault.Core.Tests/Vault.Core.Tests.csproj" />
+    <Project Path="tests/Vault.Storage.Tests/Vault.Storage.Tests.csproj" />
+    <Project Path="tests/Vault.Import.Tests/Vault.Import.Tests.csproj" />
+    <Project Path="tests/Vault.Ipc.Tests/Vault.Ipc.Tests.csproj" />
+    <Project Path="tests/Vault.Fuzz/Vault.Fuzz.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="CLAUDE.md" />
+    <File Path="PLAN.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="nuget.config" />
+  </Folder>
+</Solution>

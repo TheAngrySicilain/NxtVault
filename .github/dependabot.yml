@@ -1,0 +1,19 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      test-tooling:
+        patterns: ["xunit*", "FluentAssertions"]
+    ignore:
+      # 8.x+ is under a commercial (Xceed) license. Stay on Apache-2.0 7.x. See docs/DEPENDENCIES.md.
+      - dependency-name: "FluentAssertions"
+        versions: [">= 8.0.0"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Enforces CLAUDE.md structural rules: dependency direction, no C++, no System.Random, documented dependencies. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vault.Core\Vault.Core.csproj" />
+    <ProjectReference Include="..\..\src\Vault.Storage\Vault.Storage.csproj" />
+    <ProjectReference Include="..\..\src\Vault.Import\Vault.Import.csproj" />
+    <ProjectReference Include="..\..\src\Vault.Ipc\Vault.Ipc.csproj" />
+  </ItemGroup>
+</Project>

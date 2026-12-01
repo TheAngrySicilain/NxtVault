@@ -1,0 +1,19 @@
+<Project>
+  <!--
+    Central package versions. Every package here must be recorded in docs/DEPENDENCIES.md
+    with its license and why it is needed (CLAUDE.md rule 9).
+  -->
+  <PropertyGroup>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup Label="App">
+    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
+  </ItemGroup>
+  <ItemGroup Label="Tests">
+    <!-- xUnit v3 runs on Microsoft Testing Platform (opted in via global.json); no VSTest adapter needed. -->
+    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <!-- Pinned to 7.x: 8.x is under a commercial license (Xceed). 7.x is Apache-2.0. -->
+    <PackageVersion Include="FluentAssertions" Version="7.2.2" />
+  </ItemGroup>
+</Project>

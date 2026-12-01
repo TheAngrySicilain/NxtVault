@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SharpFuzz harnesses for every parser (Phase 4). Not a test project; run by the fuzz job. -->
+  <PropertyGroup>
+    <IsFuzzProject>true</IsFuzzProject>
+    <IsTestProject>false</IsTestProject>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vault.Import\Vault.Import.csproj" />
+    <ProjectReference Include="..\..\src\Vault.Ipc\Vault.Ipc.csproj" />
+  </ItemGroup>
+</Project>

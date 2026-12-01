@@ -1,0 +1,274 @@
+# NxtVault Cryptography Specification
+
+Status: **Draft v0.1** (Phase 0). Vault format version: **1**.
+This document is normative: `Vault.Core` must implement exactly this. Any change to behaviour
+described here must update this file in the same commit (CLAUDE.md).
+
+> This design composes standard primitives in standard ways. It still needs an independent
+> cryptographic review before NxtVault is trusted with real secrets (PLAN.md Phase 8).
+
+## 1. Principles
+
+1. Only the primitives in §2, only through NSec (libsodium) or `System.Security.Cryptography`.
+2. Every ciphertext is AEAD and carries associated data (AD) that binds it to its exact place
+   in the vault. Moving, swapping or relabelling a ciphertext must make decryption fail.
+3. Every key has exactly one purpose. Subkeys are derived with HKDF and distinct `info` labels.
+4. All randomness comes from the OS CSPRNG (`RandomNumberGenerator`) or libsodium `randombytes`.
+5. The master password is never stored. Proof of a correct password is a successful AEAD
+   decryption of the wrapped Vault Key.
+6. Algorithm identifiers and parameters live in the header so they can be strengthened later.
+7. Failure is uniform: any decryption/authentication failure surfaces as a single
+   `VaultAuthenticationException` with no detail about which check failed.
+
+## 2. Primitives
+
+| Purpose | Primitive | Implementation | Sizes |
+|---|---|---|---|
+| Password KDF | **Argon2id v1.3** (`crypto_pwhash_argon2id`) | NSec `PasswordBasedKeyDerivationAlgorithm.Argon2id` | salt 16 B, output 32 B, parallelism 1 (libsodium fixed) |
+| AEAD | **XChaCha20-Poly1305-IETF** | NSec `AeadAlgorithm.XChaCha20Poly1305` | key 32 B, nonce 24 B (random), tag 16 B |
+| Key derivation from keys | **HKDF-SHA-256** (RFC 5869) | `System.Security.Cryptography.HKDF` | output 32 B |
+| Key agreement (IPC, Phase 5) | **X25519** | NSec `KeyAgreementAlgorithm.X25519` | 32 B keys |
+| Hash / fingerprints | **SHA-256** | `System.Security.Cryptography.SHA256` | 32 B |
+| Randomness | OS CSPRNG | `RandomNumberGenerator` (BCryptGenRandom) | n/a |
+| Constant-time compare | n/a | `CryptographicOperations.FixedTimeEquals` | n/a |
+| Local-only protection (Secret Key file, counters) | **DPAPI**, CurrentUser scope | `System.Security.Cryptography.ProtectedData` | n/a |
+
+Forbidden: `System.Random`, MD5/SHA-1 for security, AES-ECB/CBC without MAC, RSA encryption,
+hand-written MACs, counters or timestamps as AEAD nonces for at-rest data, any non-AEAD cipher.
+
+## 3. Encodings
+
+- Integers: little-endian, fixed width (`u8`, `u16`, `u32`, `i64`).
+- UUIDs: 16 bytes in RFC 9562 (big-endian) byte order (`Guid.TryWriteBytes(span, bigEndian: true, ...)`).
+  Item/host/vault ids are random (v4) UUIDs from the CSPRNG.
+- Text: UTF-8, no BOM.
+- **Labels** in AD and HKDF `info` are ASCII and always encoded as `u8 length || bytes`, so no two
+  AD layouts can collide. Below, `L("x")` means that encoding of the string `NxtVault/v1/x`.
+- **AEAD envelope** (every ciphertext stored anywhere): `nonce (24) || ciphertext || tag (16)`.
+  The nonce is 24 fresh random bytes per encryption. Envelope length < 40 is rejected before
+  decryption.
+- **Padding**: plaintext payloads are padded with ISO/IEC 7816-4 (`0x80` then `0x00`s) to the next
+  multiple of 256 bytes, always adding at least one byte. Unpadding happens only after AEAD
+  verification succeeds; malformed padding is treated as an authentication failure.
+
+## 4. Password handling and KDF
+
+### 4.1 Password input
+
+- The password is taken as UTF-8 bytes of the **NFC-normalized** string. No trimming.
+- It is copied into a `SecretBuffer` immediately; the source buffer is wiped where the platform allows.
+- Empty passwords are rejected. Strength is advised (UI), not enforced by crypto.
+
+### 4.2 Argon2id parameters
+
+| Field | Default | Floor (unlock refuses below) | Ceiling (unlock refuses above) |
+|---|---|---|---|
+| memory `m` | 256 MiB (262 144 KiB) | 64 MiB (65 536 KiB) | 1 GiB (1 048 576 KiB) |
+| passes `t` | calibrated, ≥ 3 | 3 | 32 |
+| parallelism `p` | 1 | 1 | 1 |
+| salt | 16 random bytes | 16 bytes | 16 bytes |
+
+The floor stops downgrade attacks via a tampered header; the ceiling stops a tampered header from
+making unlock hang or exhaust memory.
+
+**Calibration** (on vault creation and on password change): with `m = 256 MiB`, start at `t = 3`
+and increase `t` until one derivation takes ≥ 500 ms, stopping at 1 000 ms or `t = 32`. If
+allocating 256 MiB fails, retry with 128 MiB, then 64 MiB. Never go below the floor.
+
+### 4.3 Key hierarchy
+
+```
+MDK  = Argon2id(password, salt, m, t, p=1, len=32)
+KEK  = HKDF-SHA256(IKM = MDK [|| SecretKey], salt = vault_id, info = L(kek-label), L=32)
+         kek-label = "kek/password"            (no Secret Key)
+                   = "kek/password+secret-key" (Secret Key enabled)
+VK   = 32 random bytes  (created once per vault; rotated only by explicit re-key, §8.2)
+
+Subkeys of VK (HKDF-Expand only; VK is already uniformly random):
+  K_itemwrap = HKDF-Expand-SHA256(VK, info = L("subkey/item-wrap"), 32)
+  K_host     = HKDF-Expand-SHA256(VK, info = L("subkey/host"), 32)
+  K_link     = HKDF-Expand-SHA256(VK, info = L("subkey/item-host-link"), 32)
+
+IK_i = 32 random bytes per item (created with the item; replaced if the item is re-keyed)
+```
+
+`MDK` is wiped as soon as `KEK` is derived. `KEK` is wiped as soon as `VK` is unwrapped.
+VK is never used directly as an AEAD key.
+
+### 4.4 Secret Key (optional)
+
+- 16 random bytes (128 bits), generated at vault creation if the user opts in.
+- Shown to the user once for the printed recovery sheet as `NV1-` + Crockford Base32 in groups
+  of 5, followed by one check group = the first 5 Crockford Base32 characters of
+  SHA-256(secret key bytes). The check group only catches typos; it is not a security feature.
+- Stored on this device at `%LOCALAPPDATA%\NxtVault\keys\<vault_id>.sk`, protected with DPAPI
+  (CurrentUser) using `vault_id` as optional entropy.
+- The header records only a flag `secret_key_required`; the key itself never enters the vault file.
+- If the flag is set and the Secret Key file is missing, unlock asks for the recovery-sheet value.
+
+## 5. Vault header
+
+Stored in table `vault_header` (single row). Plaintext fields:
+
+| Field | Type | Notes |
+|---|---|---|
+| `vault_id` | 16 B | random UUID |
+| `format_version` | u16 | `1` |
+| `kdf_algo` | u8 | `1` = Argon2id v1.3 |
+| `kdf_m_kib`, `kdf_t`, `kdf_p` | u32 each | §4.2 |
+| `salt` | 16 B | |
+| `secret_key_required` | u8 | 0/1 |
+| `wrapped_vk` | envelope | §6.1 |
+| `hello_*` | see §7 | optional |
+| `created_at` | i64 unix ms | |
+
+`header_params` = canonical encoding used inside AD:
+`u8 kdf_algo || u32 kdf_m_kib || u32 kdf_t || u32 kdf_p || salt(16) || u8 secret_key_required`.
+
+## 6. Records
+
+Notation: `Seal(key, plaintext, AD)` = XChaCha20-Poly1305 with a fresh random nonce, output as an
+envelope (§3).
+
+### 6.1 Vault Key wrap (password)
+
+```
+wrapped_vk = Seal(KEK, VK,
+  AD = L("vault-key/password") || vault_id || u16 format_version || header_params)
+```
+
+Binding `header_params` means flipping the Secret Key flag, the salt or any KDF parameter is
+detected even when it would not otherwise change the derived key.
+
+### 6.2 Item
+
+Columns: `id`, `type`, `encrypted_key`, `encrypted_payload`, `created_at`, `modified_at`, `deleted_at`.
+
+```
+encrypted_key     = Seal(K_itemwrap, IK_i,
+                      AD = L("item-key") || vault_id || item_id || u16 item_type || u16 format_version)
+encrypted_payload = Seal(IK_i, Pad(UTF8(JSON payload)),
+                      AD = L("item") || vault_id || item_id || u16 item_type || u16 format_version)
+```
+
+The JSON payload contains a `meta` object with the authoritative `created_at`, `modified_at` and
+`deleted_at`. The plaintext columns are copies for sorting only; if they disagree with `meta`, the
+app trusts `meta` and reports possible tampering. This prevents an attacker from silently
+"un-deleting" or hiding items by editing plaintext columns.
+
+### 6.3 Host
+
+```
+hosts.encrypted_payload = Seal(K_host, Pad(UTF8(JSON host)),
+  AD = L("host") || vault_id || host_id || u16 format_version)
+```
+
+### 6.4 Item ↔ host link
+
+```
+item_hosts.encrypted_link_payload = Seal(K_link, Pad(UTF8(JSON link)),
+  AD = L("item-host-link") || vault_id || item_id || host_id || u16 format_version)
+```
+
+### 6.5 Attachments (later)
+
+Reserved: `Seal(IK_i, blob, AD = L("attachment") || vault_id || item_id || attachment_id || u16 format_version)`.
+
+## 7. Windows Hello unlock (proposal, finalize in Phase 3)
+
+Goal: unlock without typing the master password, but only within the same Windows logon session
+in which the master password was last used, and never more than 7 days after that.
+
+1. **Credential**: `KeyCredentialManager.RequestCreateAsync("NxtVault." + hex(vault_id), ReplaceExisting)`
+   creates a TPM-backed RSA-2048 key gated by Windows Hello.
+2. **Determinism check**: at enrolment, sign the same challenge twice. RSASSA-PKCS1-v1_5 is
+   deterministic; if the two signatures differ, Hello unlock is disabled for this vault.
+3. **Session secret**: on every successful *master-password* unlock, generate 32 random bytes
+   `S_sess` and store them with `CredWrite` using `CRED_PERSIST_SESSION` (cleared by Windows on
+   logoff and reboot).
+4. **Challenge**: 32 random bytes `hello_challenge`, regenerated at every re-enrolment.
+5. **Key**: `sig = Sign_Hello(hello_challenge)`;
+   `K_hello = HKDF-SHA256(IKM = sig || S_sess, salt = hello_challenge, info = L("kek/hello"), 32)`.
+6. **Wrap**:
+   ```
+   hello_wrapped_vk = Seal(K_hello, VK,
+     AD = L("vault-key/hello") || vault_id || u16 format_version || hello_challenge || i64 hello_created_at)
+   ```
+7. **Unlock**: refuse (and delete the Hello wrap) if `now - hello_created_at > 7 days` (configurable
+   down, not up), or if `S_sess` is missing. Otherwise sign, derive, open.
+8. Re-enrol (steps 3–6) after every master-password unlock, so the 7-day window restarts and
+   `S_sess` matches the current session.
+
+Residual risk: see THREAT_MODEL §4.
+
+## 8. Lifecycle operations
+
+### 8.1 Change master password
+
+New salt, re-calibrate `t`, derive new KEK, re-wrap VK (§6.1), delete the Hello wrap and
+re-enrol. Items are not re-encrypted. The header is replaced atomically (Phase 2).
+
+### 8.2 Re-key vault (VK rotation)
+
+New VK; re-wrap every `IK_i` with the new `K_itemwrap`; re-encrypt all host and link payloads
+with the new `K_host`/`K_link`; wrap the new VK. Item payloads are unchanged. One transaction.
+
+### 8.3 Lock
+
+Dispose every key object and `SecretBuffer`; clear the in-memory search index; drop decrypted
+item caches. After lock, no key material remains in managed buffers owned by Vault.Core.
+
+## 9. Memory handling
+
+- Raw key bytes live in `SecretBuffer`: a pinned array (`GC.AllocateArray<byte>(n, pinned: true)`)
+  that is wiped with `CryptographicOperations.ZeroMemory` on `Dispose` and in its finalizer.
+- Long-lived keys (VK subkeys while unlocked) are held as NSec `Key` objects (libsodium secure
+  memory, guarded pages) with `KeyExportPolicies.None` unless wrapping requires export.
+- No key or plaintext is ever converted to `string` inside Vault.Core.
+- No key, password or plaintext appears in exception messages, `ToString()` or logs.
+
+## 10. Unlock throttling
+
+Failed unlocks add a delay before the next attempt: attempts 1–3 none, then 1, 2, 4, 8, 16, 30 s
+(cap). The failure counter is stored DPAPI-protected next to the vault so restarting the app does
+not reset it, and is cleared on success. (Argon2id cost is the main defence; this limits
+interactive guessing.)
+
+## 11. Password generator
+
+- Random passwords: each character chosen with `RandomNumberGenerator.GetInt32(alphabet.Length)`
+  (unbiased). If required character classes are missing, discard and regenerate the whole password
+  (rejection sampling keeps the distribution uniform over valid passwords).
+- Passphrases: EFF large wordlist (7 776 words, 12.9 bits/word), default 6 words (≈ 77 bits).
+- Report entropy as `length × log2(alphabet)` or `words × log2(7776)`.
+
+## 12. IPC (summary; full spec in `docs/IPC_PROTOCOL.md`, Phase 5)
+
+X25519 key agreement between extension and app, confirmed by a user-compared 6-word code derived
+from the transcript hash; HKDF-SHA256 into two directional XChaCha20-Poly1305 keys; per-direction
+monotonic counters in the AD for replay protection.
+
+## 13. Export (Phase 4)
+
+Encrypted export reuses §4 with its own export password, salt and vault id, and the record
+formats of §6 inside a single file. Specified in full in Phase 4.
+
+## 14. Required tests (Phase 1)
+
+- Known-answer tests: Argon2id (libsodium test vectors), XChaCha20-Poly1305
+  (draft-irtf-cfrg-xchacha §A.3.1), HKDF-SHA256 (RFC 5869 test cases 1–3).
+- Round trips for every record type.
+- Wrong password fails; wrong Secret Key fails; missing Secret Key fails.
+- Tamper: flip every byte of every envelope → fails. Modify each AD field (vault id, item id,
+  type, version, header params) → fails.
+- Swap: item A's payload under item B's id → fails; host ↔ link payload swap → fails.
+- KDF params below floor or above ceiling → rejected before running Argon2id.
+- Truncated/short envelopes and bad padding → uniform failure.
+- Password change keeps items readable; re-key keeps items readable and old VK no longer opens.
+- `SecretBuffer` is zeroed after `Dispose`.
+
+## 15. Change log
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1 | 2026-11-30 | Initial draft (Phase 0). |
