@@ -3,24 +3,24 @@ import { copyFileSync, mkdirSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
 // Shared data files come from the .NET projects so app and extension use identical lists.
-const root = resolve(__dirname, '..');
+const root = resolve(import.meta.dirname, '..');
 function copySharedData() {
   return {
     name: 'copy-shared-data',
     closeBundle() {
-      mkdirSync(resolve(__dirname, 'dist/data'), { recursive: true });
-      copyFileSync(resolve(root, 'src/Vault.Ipc/Resources/public_suffix_list.dat'), resolve(__dirname, 'dist/data/public_suffix_list.dat'));
-      copyFileSync(resolve(root, 'src/Vault.Core/Resources/eff_large_wordlist.txt'), resolve(__dirname, 'dist/data/eff_large_wordlist.txt'));
+      mkdirSync(resolve(import.meta.dirname, 'dist/data'), { recursive: true });
+      copyFileSync(resolve(root, 'src/Vault.Ipc/Resources/public_suffix_list.dat'), resolve(import.meta.dirname, 'dist/data/public_suffix_list.dat'));
+      copyFileSync(resolve(root, 'src/Vault.Core/Resources/eff_large_wordlist.txt'), resolve(import.meta.dirname, 'dist/data/eff_large_wordlist.txt'));
     },
   };
 }
 
 export default defineConfig({
   root: 'src',
-  publicDir: resolve(__dirname, 'public'),
+  publicDir: resolve(import.meta.dirname, 'public'),
   base: './',
   build: {
-    outDir: resolve(__dirname, 'dist'),
+    outDir: resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,
     target: 'chrome120',
     sourcemap: false,
@@ -28,8 +28,8 @@ export default defineConfig({
     modulePreload: false,
     rollupOptions: {
       input: {
-        background: resolve(__dirname, 'src/background/main.ts'),
-        popup: resolve(__dirname, 'src/popup/index.html'),
+        background: resolve(import.meta.dirname, 'src/background/main.ts'),
+        popup: resolve(import.meta.dirname, 'src/popup/index.html'),
       },
       output: {
         entryFileNames: '[name].js',

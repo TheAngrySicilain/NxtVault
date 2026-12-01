@@ -5,10 +5,15 @@
   "description": "Fill passwords from the NxtVault desktop app. Fills only when you ask, only on matching https sites.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA+bHRgvjMk/3CcU0SAMXUqAK1IHvjUrvre3wr/F5wJjnPe7NW0AiQ61VbnBcRpmPAg7BmdoTs/vTyd0fegc58wzCnBq5cH22AmIJWnRHaFv0v94dnfctt/MSPc5VqMkkdgMXTV0Jz57EV9jAcBBKjYQjqylRxAx2YDT/1n39lKnMqMiUaTJeRxcWSG0n4xsfFhNa8lXakX+mvff+PEPxdXsVK3Byhz3UnioGMVUH8ncneLDdzHBBADah6Anw2R2eafqi7zdpPS2ruT00hL2cTWXogfdrIOEZK8XiTcO0l3K7XpCisgyvPO1U3etvWD/OWBiXiNf5okOtRS6Lxt8V8GQIDAQAB",
   "minimum_chrome_version": "133",
+  "icons": { "16": "icons/nxtvault-16.png", "32": "icons/nxtvault-32.png", "48": "icons/nxtvault-48.png", "128": "icons/nxtvault-128.png" },
   "permissions": ["nativeMessaging", "activeTab", "storage", "scripting"],
   "optional_host_permissions": ["https://*/*"],
   "background": { "service_worker": "background.js", "type": "module" },
-  "action": { "default_popup": "popup/index.html", "default_title": "NxtVault" },
+  "action": {
+    "default_popup": "popup/index.html",
+    "default_title": "NxtVault",
+    "default_icon": { "16": "icons/nxtvault-16.png", "32": "icons/nxtvault-32.png" }
+  },
   "commands": {
     "_execute_action": {
       "suggested_key": { "default": "Ctrl+Shift+L" },

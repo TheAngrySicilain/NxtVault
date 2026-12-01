@@ -1,6 +1,6 @@
 /**
  * OPTIONAL save-detection content script. Registered only after the user turns on "Offer to save
- * new logins" and grants the https://*/* permission. Runs in top frames of https pages only.
+ * new logins" and grants access to https sites. Runs in top frames of https pages only.
  * On form submission it hands the typed username/password to the extension, which keeps them in
  * memory-only session storage until the user chooses Save or Dismiss in the popup. Nothing is
  * filled or saved automatically.

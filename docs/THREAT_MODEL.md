@@ -112,6 +112,25 @@ and no sync in v1.
    local state that belongs to the app, not to the storage library. Until then an attacker with
    write access can swap in an older genuine vault file undetected.
 
+## 11. Phase 6 notes (browser extension)
+
+- No content scripts by default and no host permissions: a malicious page cannot talk to the
+  extension or trigger a fill. Fill requires a click in the popup (or the shortcut), which also
+  grants `activeTab` for that tab only.
+- The origin sent to the app comes from the browser's tab URL, not from page script; the app
+  enforces https + same eTLD+1 and re-checks at fill time; the injected function re-checks
+  `location.origin`, refuses iframes and fills only visible fields (honeypot and look-alike tests
+  in Playwright).
+- Popup messages are accepted only from extension pages; the optional capture script can only
+  report a submission from a top-level https frame matching the sender URL.
+- Pairing key: non-extractable CryptoKey in IndexedDB. Anyone with the browser profile can still
+  *use* it while the browser runs (same-user malware is out of scope), but the vault must also be
+  unlocked and every request is origin-checked by the app.
+- Captured logins (opt-in) live in `chrome.storage.session` (memory only, trusted contexts only) and
+  are dropped when the tab closes or the user dismisses them.
+- Residual: once filled, the password is in the page's DOM, where page scripts can read it. That is
+  inherent to form filling; the exact-site rule is the protection.
+
 ## 10. Phase 5 notes (native host and IPC)
 
 - Layers a local attacker must defeat to get a password over IPC: (1) Chrome's `allowed_origins`

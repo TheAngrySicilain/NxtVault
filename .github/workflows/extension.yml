@@ -1,0 +1,36 @@
+name: extension
+
+on:
+  push:
+    branches: [main]
+    paths: ["extension/**", "src/Vault.Ipc/Resources/**", "src/Vault.Core/Resources/**", ".github/workflows/extension.yml"]
+  pull_request:
+    paths: ["extension/**", "src/Vault.Ipc/Resources/**", "src/Vault.Core/Resources/**", ".github/workflows/extension.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install (locked, no install scripts)
+        run: npm ci --ignore-scripts
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Unit tests (incl. C# interop vectors)
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Browser for E2E
+        run: npx playwright install --with-deps chromium
+      - name: E2E (fill rules, look-alikes, iframes, honeypots, extension load)
+        run: npx playwright test

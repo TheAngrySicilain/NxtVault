@@ -1,0 +1,77 @@
+:root {
+  --bg: #ffffff;
+  --fg: #1b1b1f;
+  --muted: #5f6368;
+  --border: #e0e0e6;
+  --accent: #2f5bd3;
+  --accent-fg: #ffffff;
+  --danger: #b3261e;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1d1d21;
+    --fg: #ececf1;
+    --muted: #a0a3ab;
+    --border: #34343b;
+    --accent: #7c9cff;
+    --accent-fg: #0d1024;
+    --danger: #ff8a80;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  width: 340px;
+  min-height: 120px;
+  font: 13px/1.4 system-ui, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand { display: inline-flex; align-items: center; gap: 6px; }
+
+main { padding: 10px 14px; display: grid; gap: 10px; }
+
+.muted { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+button {
+  font: inherit;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+ul.logins { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+ul.logins li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; }
+ul.logins .who { min-width: 0; }
+ul.logins .who div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.code { font: 600 16px/1.5 "Cascadia Mono", Consolas, monospace; padding: 8px; border: 1px solid var(--border); border-radius: 6px; text-align: center; word-spacing: 4px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.row.spaced { margin-top: 8px; }
+.message { margin: 0 14px 12px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); }
+.message.error { color: var(--danger); border-color: var(--danger); }
+
+input { font: inherit; width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--fg); }
+details summary { cursor: pointer; color: var(--muted); }
+label.check { display: flex; gap: 6px; align-items: center; }
+label.check input { width: auto; }

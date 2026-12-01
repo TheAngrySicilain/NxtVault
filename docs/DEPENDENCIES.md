@@ -23,6 +23,21 @@ audited by NuGet Audit (build) and `dotnet list package --vulnerable` (CI).
 | `xunit.v3` | tests | Test framework (PLAN.md stack). Runs on Microsoft Testing Platform (`global.json` → `test.runner`), so no VSTest adapter or `Microsoft.NET.Test.Sdk` is needed. | Apache-2.0 | Active (4.0.x) |
 | `FluentAssertions` | tests | Assertions (PLAN.md stack). **Pinned to 7.x**: 8.0+ moved to a commercial Xceed license. 7.x stays Apache-2.0. Dependabot ignores ≥ 8. If 7.x stops receiving fixes, switch to the Apache-2.0 fork `AwesomeAssertions` (API-compatible). | Apache-2.0 (7.x) | Maintenance releases on 7.x (7.2.2) |
 
+## Extension (npm, development only)
+
+The shipped extension has **no runtime dependencies**: crypto is WebCrypto, the Public Suffix List
+algorithm is our own port, and the data files are copied from the .NET projects. Dev tools are
+pinned to exact versions published at least two weeks before adoption, installed with
+`npm ci --ignore-scripts` (no install-time code), from the official registry only.
+
+| Package | Version | Why | License |
+|---|---|---|---|
+| `typescript` | 7.0.2 | Type checking | Apache-2.0 |
+| `vite` | 8.3.8 | Bundling (background, popup, capture script) | MIT |
+| `vitest` | 5.1.0 | Unit tests | MIT |
+| `@playwright/test` | 1.65.1 | E2E tests in Chromium | Apache-2.0 |
+| `@types/chrome`, `@types/node` | 0.3.7, 26.6.6 | Type definitions | MIT |
+
 ## Decided against
 
 | Package | Instead | Why |
@@ -43,6 +58,4 @@ audited by NuGet Audit (build) and `dotnet list package --vulnerable` (CI).
 
 | Package | Phase | Why | License | Notes |
 |---|---|---|---|---|
-| Public Suffix List (`tldts` or bundled PSL data) | 6 | eTLD+1 matching in the extension | MIT / MPL-2.0 (PSL data) | Decide at Phase 6 |
-| `vite`, `vitest`, `@playwright/test`, `typescript` | 6 | Extension build and tests (dev only) | MIT / Apache-2.0 | |
 | WiX Toolset | 7 | MSI installer | MS-RL | Build-time only |

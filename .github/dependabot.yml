@@ -13,6 +13,16 @@ updates:
       - dependency-name: "FluentAssertions"
         versions: [">= 8.0.0"]
 
+  - package-ecosystem: npm
+    directory: "/extension"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      dev-tooling:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

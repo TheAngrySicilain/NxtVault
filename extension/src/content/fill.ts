@@ -20,7 +20,8 @@ export function fillPage(expectedOrigin: string, username: string, password: str
   const isVisible = (el: HTMLInputElement): boolean => {
     if (el.disabled || el.readOnly || el.type === 'hidden') return false;
     const rect = el.getBoundingClientRect();
-    if (rect.width < 2 || rect.height < 2) return false;
+    // A "1px" input still renders a few pixels with padding and border; real login fields are far larger.
+    if (rect.width < 20 || rect.height < 10) return false;
     if (rect.bottom < 0 || rect.right < 0 || rect.top > innerHeight + scrollY + 2000 || rect.left > innerWidth + 2000) return false;
     for (let node: Element | null = el; node; node = node.parentElement) {
       const style = getComputedStyle(node);
