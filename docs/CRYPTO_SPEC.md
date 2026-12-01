@@ -213,7 +213,7 @@ item_hosts.encrypted_link_payload = Seal(K_link, Pad(UTF8(JSON link)),
 
 Reserved: `Seal(IK_i, blob, AD = L("attachment") || vault_id || item_id || attachment_id || u16 format_version)`.
 
-## 7. Windows Hello unlock (proposal, finalize in Phase 3)
+## 7. Windows Hello unlock (implemented in Phase 3: `HelloUnlock`, `VaultSessionService`)
 
 Goal: unlock without typing the master password, but only within the same Windows logon session
 in which the master password was last used, and never more than 7 days after that.
@@ -235,8 +235,21 @@ in which the master password was last used, and never more than 7 days after tha
    ```
 7. **Unlock**: refuse (and delete the Hello wrap) if `now - hello_created_at > 7 days` (configurable
    down, not up), or if `S_sess` is missing. Otherwise sign, derive, open.
-8. Re-enrol (steps 3–6) after every master-password unlock, so the 7-day window restarts and
-   `S_sess` matches the current session.
+8. Re-enrol (steps 3–6) after a master-password unlock when `S_sess` is missing for this logon
+   session or the enrolment is older than 24 hours (avoids a Hello prompt on every unlock while
+   keeping the 7-day window rolling).
+
+Implementation notes:
+- Stored as `vault_header.wrapped_vault_key_hello` =
+  `u8 version(1) || hello_challenge(32) || i64 hello_created_at_ms || envelope`. Any other length or
+  version is a `VaultFormatException`.
+- `S_sess` lives in Windows Credential Manager (`CRED_TYPE_GENERIC`, `CRED_PERSIST_SESSION`), target
+  `NxtVault/hello-session/<vault_id>`.
+- Signatures shorter than 64 or longer than 1024 bytes are rejected as authentication failures.
+- An enrolment dated more than 5 minutes in the future is treated as expired.
+- Changing the master password or re-keying deletes the enrolment in the same transaction as the
+  header change, and deletes `S_sess`.
+- An expired enrolment is deleted when detected.
 
 Residual risk: see THREAT_MODEL §4.
 
@@ -322,5 +335,6 @@ formats of §6 inside a single file. Specified in full in Phase 4.
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-11-30 | Initial draft (Phase 0). |
+| 0.4 | 2026-11-30 | Phase 3: Windows Hello implemented (§7 notes, 24 h re-enrol rule, enrolment encoding). |
 | 0.3 | 2026-11-30 | Phase 2: vault file format and hardening (§5a), payload encoding. No change to cryptographic formats. |
 | 0.2 | 2026-11-30 | Phase 1 implementation details: calibration by linear scaling; Secret Key text = 26 + 4 check chars; password-change/re-key verify the current password; size limits; session key storage; generator options. No change to formats or derivations. |

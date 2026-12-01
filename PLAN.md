@@ -215,7 +215,8 @@ PasswordVault/
 │  ├─ Vault.Storage/             # SQLite repository, migrations, backups
 │  ├─ Vault.Import/              # CSV/TSV/TXT/XLSX/browser/SSH importers + exporters
 │  ├─ Vault.Ipc/                 # shared message contracts, pairing, pipe protocol
-│  ├─ Vault.App/                 # WinUI 3 app (Views, ViewModels, Services)
+│  ├─ Vault.Presentation/        # ViewModels + service contracts (platform-neutral, unit-tested)
+│  ├─ Vault.App/                 # WinUI 3 app (Views, Windows platform services)
 │  └─ Vault.NativeHost/          # console exe launched by Chrome (Native AOT)
 ├─ extension/                    # TypeScript MV3 extension (Vite)
 │  ├─ src/background/  src/content/  src/popup/

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Vault.App.Views.SetupView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Vault.App.Views">
+  <ScrollViewer>
+    <Grid MaxWidth="560" Margin="32" HorizontalAlignment="Center">
+      <!-- Step 1: create -->
+      <StackPanel Spacing="14" Visibility="{x:Bind local:Ui.Collapsed(ViewModel.ShowRecoverySheet), Mode=OneWay}">
+        <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Create your vault" />
+        <TextBlock TextWrapping="Wrap" Opacity="0.8"
+                   Text="Everything is encrypted on this device with your master password. NxtVault never stores the master password and cannot recover it." />
+
+        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Vault file" />
+        <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBox Text="{x:Bind ViewModel.VaultPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsSpellCheckEnabled="False" />
+          <Button Grid.Column="1" Content="Browse…" Command="{x:Bind ViewModel.BrowseCommand}" />
+        </Grid>
+
+        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Master password" />
+        <PasswordBox Password="{x:Bind ViewModel.Password, Mode=TwoWay}" PlaceholderText="A long passphrase works best" />
+        <ProgressBar Maximum="100" Value="{x:Bind ViewModel.StrengthPercent, Mode=OneWay}" />
+        <TextBlock Text="{x:Bind ViewModel.StrengthText, Mode=OneWay}" Opacity="0.8" />
+
+        <PasswordBox Password="{x:Bind ViewModel.ConfirmPassword, Mode=TwoWay}" PlaceholderText="Type it again" />
+
+        <CheckBox IsChecked="{x:Bind ViewModel.UseSecretKey, Mode=TwoWay}" Content="Also protect the vault with a Secret Key (recommended)" />
+        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                   Text="A random 128-bit key stored only on this device and on a recovery sheet you write down. A stolen vault file is then useless without it, even if your password is guessed." />
+
+        <InfoBar Severity="Error" IsClosable="False"
+                 IsOpen="{x:Bind local:Ui.HasText(ViewModel.Error), Mode=OneWay}"
+                 Message="{x:Bind ViewModel.Error, Mode=OneWay}" />
+
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Style="{StaticResource AccentButtonStyle}" Content="Create vault" Command="{x:Bind ViewModel.CreateCommand}"
+                  IsEnabled="{x:Bind local:Ui.Not(ViewModel.IsBusy), Mode=OneWay}" />
+          <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" Width="24" Height="24" />
+        </StackPanel>
+        <HyperlinkButton Content="I already have a vault" Command="{x:Bind ViewModel.OpenExistingCommand}" />
+      </StackPanel>
+
+      <!-- Step 2: recovery sheet -->
+      <StackPanel Spacing="14" Visibility="{x:Bind local:Ui.Visible(ViewModel.ShowRecoverySheet), Mode=OneWay}">
+        <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Your recovery sheet" />
+        <TextBlock TextWrapping="Wrap"
+                   Text="Write this Secret Key down on paper and keep it somewhere safe. You need it, together with your master password, to open the vault on another device or after reinstalling Windows. It will not be shown again unless you open Settings while unlocked." />
+        <Border Padding="16" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+          <TextBlock Text="{x:Bind ViewModel.SecretKeyText, Mode=OneWay}" FontFamily="Cascadia Mono, Consolas" FontSize="20"
+                     IsTextSelectionEnabled="False" TextWrapping="Wrap" />
+        </Border>
+        <TextBlock Text="To confirm you wrote it down, type the last five characters:" />
+        <TextBox Text="{x:Bind ViewModel.ConfirmLastGroup, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="5"
+                 Width="160" HorizontalAlignment="Left" FontFamily="Cascadia Mono, Consolas"
+                 IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+        <InfoBar Severity="Warning" IsClosable="False"
+                 IsOpen="{x:Bind local:Ui.HasText(ViewModel.Error), Mode=OneWay}"
+                 Message="{x:Bind ViewModel.Error, Mode=OneWay}" />
+        <Button Style="{StaticResource AccentButtonStyle}" Content="I've written it down" Command="{x:Bind ViewModel.FinishRecoverySheetCommand}" />
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

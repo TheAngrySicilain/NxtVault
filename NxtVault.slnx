@@ -9,6 +9,7 @@
     <Project Path="src/Vault.Storage/Vault.Storage.csproj" />
     <Project Path="src/Vault.Import/Vault.Import.csproj" />
     <Project Path="src/Vault.Ipc/Vault.Ipc.csproj" />
+    <Project Path="src/Vault.Presentation/Vault.Presentation.csproj" />
     <Project Path="src/Vault.App/Vault.App.csproj">
       <Platform Solution="*|Any CPU" Project="x64" />
       <Platform Solution="*|x64" Project="x64" />
@@ -22,6 +23,7 @@
     <Project Path="tests/Vault.Storage.Tests/Vault.Storage.Tests.csproj" />
     <Project Path="tests/Vault.Import.Tests/Vault.Import.Tests.csproj" />
     <Project Path="tests/Vault.Ipc.Tests/Vault.Ipc.Tests.csproj" />
+    <Project Path="tests/Vault.Presentation.Tests/Vault.Presentation.Tests.csproj" />
     <Project Path="tests/Vault.Fuzz/Vault.Fuzz.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">

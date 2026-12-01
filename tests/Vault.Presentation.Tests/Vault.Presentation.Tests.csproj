@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vault.Presentation\Vault.Presentation.csproj" />
+  </ItemGroup>
+</Project>

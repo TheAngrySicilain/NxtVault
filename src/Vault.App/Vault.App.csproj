@@ -23,6 +23,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,5 +31,6 @@
     <ProjectReference Include="..\Vault.Storage\Vault.Storage.csproj" />
     <ProjectReference Include="..\Vault.Import\Vault.Import.csproj" />
     <ProjectReference Include="..\Vault.Ipc\Vault.Ipc.csproj" />
+    <ProjectReference Include="..\Vault.Presentation\Vault.Presentation.csproj" />
   </ItemGroup>
 </Project>

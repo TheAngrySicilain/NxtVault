@@ -12,7 +12,9 @@ public class DependencyRuleTests
         ["Vault.Storage"] = ["Vault.Core"],
         ["Vault.Import"] = ["Vault.Core"],
         ["Vault.Ipc"] = ["Vault.Core"],
-        ["Vault.App"] = ["Vault.Core", "Vault.Storage", "Vault.Import", "Vault.Ipc"],
+        // ViewModels: platform-neutral, testable; uses Core/Storage public APIs (and Import/Ipc later).
+        ["Vault.Presentation"] = ["Vault.Core", "Vault.Storage", "Vault.Import", "Vault.Ipc"],
+        ["Vault.App"] = ["Vault.Core", "Vault.Storage", "Vault.Import", "Vault.Ipc", "Vault.Presentation"],
         ["Vault.NativeHost"] = ["Vault.Core", "Vault.Storage", "Vault.Import", "Vault.Ipc"],
     };
 

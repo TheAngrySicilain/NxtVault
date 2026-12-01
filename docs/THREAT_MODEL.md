@@ -112,6 +112,28 @@ and no sync in v1.
    local state that belongs to the app, not to the storage library. Until then an attacker with
    write access can swap in an older genuine vault file undetected.
 
+## 8. Phase 3 notes (desktop app)
+
+- Whole main window is excluded from capture (`WDA_EXCLUDEFROMCAPTURE`), so screenshots, recording
+  and screen sharing show it black.
+- Clipboard: every copy uses `IsAllowedInHistory = false, IsRoamable = false`; secrets are cleared
+  after 30 s (configurable 5–300 s) only if the clipboard still holds the same value (SHA-256 compare).
+- Auto-lock: system-wide idle (`GetLastInputInfo`), workstation lock / user switch
+  (`WTSQuerySessionInformation`), sleep/resume (sampling gap ≥ 30 s), optional minimize, window close
+  and unhandled exceptions. Lock wipes keys, clears the index and closes the file.
+- Text boxes have spell check and text prediction disabled so values never reach input dictionaries.
+- Unlock throttling persists across restarts (plain JSON: it only limits guessing through this UI;
+  offline attackers face Argon2id instead).
+- Secret Key device copy: DPAPI CurrentUser with vault-id entropy.
+- Copy-SSH-command output is built only from allow-listed characters, so a crafted hostname such as
+  `-oProxyCommand=...` cannot become an ssh option.
+- Residual: ViewModels hold field values as .NET strings while an item is open (WinUI text controls
+  require strings). They become garbage when the editor closes and the vault locks, but cannot be
+  wiped deterministically.
+- Residual: in unpackaged desktop apps the Windows Hello prompt is not parented to our window and can
+  appear behind it. Cosmetic, not a security issue.
+- Rollback detection (open question 3) is moved to Phase 8.
+
 ## 7. Phase 2 notes
 
 - The vault file is parsed as hostile input: schema objects are whitelisted (no triggers/views),

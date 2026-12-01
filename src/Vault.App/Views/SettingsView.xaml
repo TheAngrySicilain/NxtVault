@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Vault.App.Views.SettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Vault.App.Views">
+  <ScrollViewer Padding="24,16">
+    <StackPanel MaxWidth="640" Spacing="14" HorizontalAlignment="Left">
+      <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Settings" />
+      <InfoBar Severity="Informational" IsClosable="False"
+               IsOpen="{x:Bind local:Ui.HasText(ViewModel.Status), Mode=OneWay}"
+               Message="{x:Bind ViewModel.Status, Mode=OneWay}" />
+      <TextBlock Opacity="0.7" FontSize="12" TextWrapping="Wrap"><Run Text="Vault: " /><Run Text="{x:Bind ViewModel.VaultPath}" /></TextBlock>
+
+      <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Locking" />
+      <NumberBox Header="Auto-lock after inactivity (minutes, 0 = never)" Minimum="0" Maximum="240" SpinButtonPlacementMode="Inline"
+                 Value="{x:Bind ViewModel.AutoLockMinutes, Mode=TwoWay}" />
+      <ToggleSwitch Header="Lock when minimized" IsOn="{x:Bind ViewModel.LockOnMinimize, Mode=TwoWay}" />
+      <NumberBox Header="Clear copied secrets after (seconds)" Minimum="5" Maximum="300" SpinButtonPlacementMode="Inline"
+                 Value="{x:Bind ViewModel.ClipboardClearSeconds, Mode=TwoWay}" />
+      <Button Content="Save settings" Command="{x:Bind ViewModel.SaveSettingsCommand}" />
+
+      <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Windows Hello" Margin="0,12,0,0" />
+      <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                 Text="Unlock with your face, fingerprint or PIN. The master password is still required after every restart or sign-out, and at least this often:" />
+      <NumberBox Header="Require the master password every (days)" Minimum="1" Maximum="7" SpinButtonPlacementMode="Inline"
+                 Value="{x:Bind ViewModel.HelloMaxAgeDays, Mode=TwoWay}" />
+      <ToggleSwitch Header="Use Windows Hello" IsOn="{x:Bind ViewModel.HelloEnabled, Mode=OneWay}" Toggled="OnHelloToggled" />
+
+      <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Master password and keys" Margin="0,12,0,0" />
+      <PasswordBox Header="Current master password" Password="{x:Bind ViewModel.CurrentPassword, Mode=TwoWay}" />
+      <PasswordBox Header="New master password" Password="{x:Bind ViewModel.NewPassword, Mode=TwoWay}" />
+      <PasswordBox Header="Confirm new master password" Password="{x:Bind ViewModel.ConfirmPassword, Mode=TwoWay}" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Change master password" Command="{x:Bind ViewModel.ChangePasswordCommand}" />
+        <Button Content="Rotate vault key" Command="{x:Bind ViewModel.RekeyCommand}"
+                ToolTipService.ToolTip="Re-encrypts every key with a new vault key. Uses the current password field." />
+      </StackPanel>
+
+      <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Recovery and backups" Margin="0,12,0,0" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Show / hide Secret Key" Command="{x:Bind ViewModel.ToggleSecretKeyCommand}" />
+        <Button Content="Back up now" Command="{x:Bind ViewModel.BackupNowCommand}" />
+      </StackPanel>
+      <TextBlock Text="{x:Bind ViewModel.SecretKeyText, Mode=OneWay}" FontFamily="Cascadia Mono, Consolas" FontSize="18"
+                 Visibility="{x:Bind local:Ui.VisibleIfText(ViewModel.SecretKeyText), Mode=OneWay}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

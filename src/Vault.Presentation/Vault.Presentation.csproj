@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    ViewModels and service contracts for Vault.App. Platform-neutral so it can be unit tested.
+    Talks to Core/Storage through their public APIs only; never handles raw key bytes except to pass
+    a Windows Hello signature / session secret straight through to Core.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Vault.Presentation</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Vault.Core\Vault.Core.csproj" />
+    <ProjectReference Include="..\Vault.Storage\Vault.Storage.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vault.Presentation.Tests" />
+  </ItemGroup>
+</Project>

@@ -149,12 +149,41 @@ public sealed class VaultDatabase : IDisposable
         }
     }
 
-    /// <summary>Replaces the header atomically (password change, re-key).</summary>
+    /// <summary>The Windows Hello enrolment, or null if none (CRYPTO_SPEC §7).</summary>
+    public HelloEnrollment? ReadHelloEnrollment()
+    {
+        using var cmd = Command("SELECT wrapped_vault_key_hello FROM vault_header");
+        var value = cmd.ExecuteScalar();
+        return value switch
+        {
+            null or DBNull => null,
+            byte[] bytes => HelloEnrollment.Decode(bytes),
+            _ => throw new VaultFormatException("The Windows Hello enrolment is malformed."),
+        };
+    }
+
+    /// <summary>Stores or (with null) removes the Windows Hello enrolment.</summary>
+    public void WriteHelloEnrollment(HelloEnrollment? enrollment)
+    {
+        using var tx = _connection.BeginTransaction();
+        WriteHelloEnrollment(tx, enrollment);
+        tx.Commit();
+    }
+
+    private void WriteHelloEnrollment(SqliteTransaction tx, HelloEnrollment? enrollment)
+    {
+        using var cmd = Command("UPDATE vault_header SET wrapped_vault_key_hello = $hello WHERE singleton = 1", tx);
+        cmd.Parameters.AddWithValue("$hello", enrollment is null ? DBNull.Value : enrollment.Encode());
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>Replaces the header atomically (password change, re-key). Always removes any Hello enrolment.</summary>
     public void WriteHeader(VaultHeader header)
     {
         ArgumentNullException.ThrowIfNull(header);
         using var tx = _connection.BeginTransaction();
         WriteHeader(tx, header);
+        WriteHelloEnrollment(tx, null);
         tx.Commit();
     }
 
@@ -288,6 +317,7 @@ public sealed class VaultDatabase : IDisposable
 
         using var tx = _connection.BeginTransaction();
         WriteHeader(tx, header);
+        WriteHelloEnrollment(tx, null); // the old enrolment wraps the old Vault Key
         foreach (var item in items)
         {
             UpsertItem(tx, item);

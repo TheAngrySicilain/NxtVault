@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Vault.App.Views.GeneratorView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Vault.App.Views">
+  <ScrollViewer Padding="24,16">
+    <StackPanel MaxWidth="640" Spacing="12" HorizontalAlignment="Left">
+      <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Password generator" />
+      <ToggleSwitch Header="Type" OffContent="Random characters" OnContent="Passphrase (random words)" IsOn="{x:Bind ViewModel.PassphraseMode, Mode=TwoWay}" />
+
+      <StackPanel Spacing="8" Visibility="{x:Bind local:Ui.Collapsed(ViewModel.PassphraseMode), Mode=OneWay}">
+        <Slider Header="Length" Minimum="8" Maximum="128" StepFrequency="1" Value="{x:Bind ViewModel.Length, Mode=TwoWay}" />
+        <CheckBox Content="Lowercase (a–z)" IsChecked="{x:Bind ViewModel.Lowercase, Mode=TwoWay}" />
+        <CheckBox Content="Uppercase (A–Z)" IsChecked="{x:Bind ViewModel.Uppercase, Mode=TwoWay}" />
+        <CheckBox Content="Digits (0–9)" IsChecked="{x:Bind ViewModel.Digits, Mode=TwoWay}" />
+        <CheckBox Content="Symbols" IsChecked="{x:Bind ViewModel.Symbols, Mode=TwoWay}" />
+        <CheckBox Content="Avoid look-alikes (I l 1 O 0 o |)" IsChecked="{x:Bind ViewModel.ExcludeAmbiguous, Mode=TwoWay}" />
+      </StackPanel>
+
+      <StackPanel Spacing="8" Visibility="{x:Bind local:Ui.Visible(ViewModel.PassphraseMode), Mode=OneWay}">
+        <Slider Header="Words" Minimum="4" Maximum="20" StepFrequency="1" Value="{x:Bind ViewModel.WordCount, Mode=TwoWay}" />
+        <TextBox Header="Separator" MaxLength="1" Width="80" HorizontalAlignment="Left" Text="{x:Bind ViewModel.Separator, Mode=TwoWay}" />
+        <CheckBox Content="Capitalize words" IsChecked="{x:Bind ViewModel.Capitalize, Mode=TwoWay}" />
+        <CheckBox Content="Add a digit" IsChecked="{x:Bind ViewModel.IncludeDigit, Mode=TwoWay}" />
+      </StackPanel>
+
+      <Button Style="{StaticResource AccentButtonStyle}" Content="Generate" Command="{x:Bind ViewModel.GenerateCommand}" />
+      <Grid ColumnSpacing="6">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBox IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" Text="{x:Bind ViewModel.Result, Mode=OneWay}" TextWrapping="Wrap" />
+        <Button Grid.Column="1" Content="Copy" Command="{x:Bind ViewModel.CopyCommand}" />
+      </Grid>
+      <TextBlock Text="{x:Bind ViewModel.EntropyText, Mode=OneWay}" Opacity="0.7" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

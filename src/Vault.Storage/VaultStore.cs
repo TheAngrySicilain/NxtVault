@@ -108,6 +108,69 @@ public sealed class VaultStore : IDisposable
         }
     }
 
+    /// <summary>
+    /// Unlocks with Windows Hello (CRYPTO_SPEC §7). The caller obtained <paramref name="signature"/>
+    /// by having Hello sign <c>ReadHelloEnrollment(path).Challenge</c>.
+    /// </summary>
+    /// <exception cref="HelloExpiredException">Enrolment too old; the enrolment is removed.</exception>
+    public static VaultStore OpenWithHello(string path, ReadOnlySpan<byte> signature, SecretBuffer sessionSecret, TimeSpan maxAge, TimeProvider? time = null)
+    {
+        time ??= TimeProvider.System;
+        var db = VaultDatabase.Open(path);
+        VaultSession? session = null;
+        try
+        {
+            var header = db.ReadHeader();
+            var enrollment = db.ReadHelloEnrollment() ?? throw new HelloExpiredException("Windows Hello is not set up for this vault.");
+            try
+            {
+                session = HelloUnlock.Unlock(header, enrollment, signature, sessionSecret, time.GetUtcNow(), maxAge);
+            }
+            catch (HelloExpiredException)
+            {
+                db.WriteHelloEnrollment(null);
+                throw;
+            }
+
+            var store = new VaultStore(db, header, session, time);
+            session = null;
+            store.LoadAll();
+            return store;
+        }
+        catch
+        {
+            session?.Dispose();
+            db.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>The Hello enrolment (challenge to sign), or null if Hello is not set up.</summary>
+    public static HelloEnrollment? ReadHelloEnrollment(string path)
+    {
+        using var db = VaultDatabase.Open(path);
+        return db.ReadHelloEnrollment();
+    }
+
+    /// <summary>Stores a fresh Hello enrolment for the open vault (after a master-password unlock).</summary>
+    public void EnrollHello(ReadOnlySpan<byte> challenge, ReadOnlySpan<byte> signature, SecretBuffer sessionSecret)
+    {
+        RequireUnlocked();
+        var enrollment = HelloUnlock.Enroll(_session, Header, challenge, signature, sessionSecret, _time.GetUtcNow());
+        _db.WriteHelloEnrollment(enrollment);
+    }
+
+    public void RemoveHello()
+    {
+        RequireUnlocked();
+        _db.WriteHelloEnrollment(null);
+    }
+
+    /// <summary>The open vault's Hello enrolment (non-secret), or null.</summary>
+    public HelloEnrollment? ReadOwnHelloEnrollment() => _db.ReadHelloEnrollment();
+
+    public string FilePath => _db.FilePath;
+
     /// <summary>Reads only the plaintext header (e.g. to know whether a Secret Key is required) without unlocking.</summary>
     public static VaultHeader ReadHeader(string path)
     {
