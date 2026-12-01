@@ -6,6 +6,13 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="NSec.Cryptography" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- EFF large wordlist, CC BY 3.0 US. Byte-exact (see .gitattributes); hash checked by tests. -->
+    <EmbeddedResource Include="Resources\eff_large_wordlist.txt" LogicalName="Vault.Core.Resources.eff_large_wordlist.txt" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Vault.Core.Tests" />
   </ItemGroup>
 </Project>

@@ -6,6 +6,11 @@
   <PropertyGroup>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
+  <ItemGroup Label="Crypto (Vault.Core only)">
+    <PackageVersion Include="NSec.Cryptography" Version="26.4.0" />
+    <!-- Native libsodium, transitive via NSec. Pinned explicitly so upgrades are deliberate. -->
+    <PackageVersion Include="libsodium" Version="1.0.22" />
+  </ItemGroup>
   <ItemGroup Label="App">
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />

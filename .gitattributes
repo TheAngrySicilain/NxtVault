@@ -9,3 +9,5 @@
 *.png binary
 *.ico binary
 *.xlsx binary
+# Byte-exact data files (hash-verified by tests)
+src/Vault.Core/Resources/** -text

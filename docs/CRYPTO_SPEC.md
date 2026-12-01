@@ -1,6 +1,6 @@
 # NxtVault Cryptography Specification
 
-Status: **Draft v0.1** (Phase 0). Vault format version: **1**.
+Status: **Draft v0.2** (Phase 1, implemented in `Vault.Core`). Vault format version: **1**.
 This document is normative: `Vault.Core` must implement exactly this. Any change to behaviour
 described here must update this file in the same commit (CLAUDE.md).
 
@@ -45,8 +45,8 @@ hand-written MACs, counters or timestamps as AEAD nonces for at-rest data, any n
 - **Labels** in AD and HKDF `info` are ASCII and always encoded as `u8 length || bytes`, so no two
   AD layouts can collide. Below, `L("x")` means that encoding of the string `NxtVault/v1/x`.
 - **AEAD envelope** (every ciphertext stored anywhere): `nonce (24) || ciphertext || tag (16)`.
-  The nonce is 24 fresh random bytes per encryption. Envelope length < 40 is rejected before
-  decryption.
+  The nonce is 24 fresh random bytes per encryption. Envelope length < 40, or a plaintext
+  length > 16 MiB, is rejected before decryption (uniform authentication failure).
 - **Padding**: plaintext payloads are padded with ISO/IEC 7816-4 (`0x80` then `0x00`s) to the next
   multiple of 256 bytes, always adding at least one byte. Unpadding happens only after AEAD
   verification succeeds; malformed padding is treated as an authentication failure.
@@ -55,9 +55,11 @@ hand-written MACs, counters or timestamps as AEAD nonces for at-rest data, any n
 
 ### 4.1 Password input
 
-- The password is taken as UTF-8 bytes of the **NFC-normalized** string. No trimming.
-- It is copied into a `SecretBuffer` immediately; the source buffer is wiped where the platform allows.
-- Empty passwords are rejected. Strength is advised (UI), not enforced by crypto.
+- The password is taken as UTF-8 bytes of the **NFC-normalized** text. No trimming.
+- Normalization and encoding work on spans into pinned buffers that are wiped afterwards
+  (`PasswordEncoding.FromChars`), so Core never creates a password `string`.
+- Empty passwords, passwords over 4 096 chars, and invalid Unicode (lone surrogates) are rejected
+  with messages that never echo the input. Strength is advised (UI), not enforced by crypto.
 
 ### 4.2 Argon2id parameters
 
@@ -71,9 +73,10 @@ hand-written MACs, counters or timestamps as AEAD nonces for at-rest data, any n
 The floor stops downgrade attacks via a tampered header; the ceiling stops a tampered header from
 making unlock hang or exhaust memory.
 
-**Calibration** (on vault creation and on password change): with `m = 256 MiB`, start at `t = 3`
-and increase `t` until one derivation takes ≥ 500 ms, stopping at 1 000 ms or `t = 32`. If
-allocating 256 MiB fails, retry with 128 MiB, then 64 MiB. Never go below the floor.
+**Calibration** (on vault creation; password change keeps the current cost unless new parameters
+are supplied): with `m = 256 MiB`, time one derivation at `t = 3`; if it took less than 500 ms,
+set `t = ceil(3 × 500 ms / elapsed)`, clamped to `[3, 32]`. If the derivation fails to allocate,
+retry with 128 MiB, then 64 MiB. Never go below the floor; if even 64 MiB fails, vault creation fails.
 
 ### 4.3 Key hierarchy
 
@@ -98,13 +101,21 @@ VK is never used directly as an AEAD key.
 ### 4.4 Secret Key (optional)
 
 - 16 random bytes (128 bits), generated at vault creation if the user opts in.
-- Shown to the user once for the printed recovery sheet as `NV1-` + Crockford Base32 in groups
-  of 5, followed by one check group = the first 5 Crockford Base32 characters of
-  SHA-256(secret key bytes). The check group only catches typos; it is not a security feature.
+- Shown to the user once for the printed recovery sheet as `NV1-` + 30 Crockford Base32
+  characters in six dash-separated groups of five: 26 characters encode the 16 key bytes
+  (big-endian bit order, final 2 padding bits zero), then 4 check characters = the first 4
+  Crockford Base32 characters of SHA-256(secret key bytes). The check only catches typos; it is
+  not a security feature.
+- Parsing is case-insensitive, ignores dashes/whitespace and the `NV1-` prefix, maps `I`/`L` → `1`
+  and `O` → `0`, and rejects non-canonical padding bits, wrong length, or a failed check.
 - Stored on this device at `%LOCALAPPDATA%\NxtVault\keys\<vault_id>.sk`, protected with DPAPI
   (CurrentUser) using `vault_id` as optional entropy.
 - The header records only a flag `secret_key_required`; the key itself never enters the vault file.
 - If the flag is set and the Secret Key file is missing, unlock asks for the recovery-sheet value.
+- If the flag is clear, any supplied Secret Key is ignored. Clearing the flag in a tampered header
+  changes both the KEK label and `header_params`, so unlock fails.
+- Generating, formatting and parsing live in `Vault.Core` (`SecretKeyCodec`); the DPAPI file is
+  written by the app (Phase 3), since Core does no I/O.
 
 ## 5. Vault header
 
@@ -205,13 +216,17 @@ Residual risk: see THREAT_MODEL §4.
 
 ### 8.1 Change master password
 
-New salt, re-calibrate `t`, derive new KEK, re-wrap VK (§6.1), delete the Hello wrap and
-re-enrol. Items are not re-encrypted. The header is replaced atomically (Phase 2).
+The current password (and Secret Key, if required) is verified first by unwrapping the stored VK
+and comparing it in constant time with the session's VK. Then: new salt (reusing the old salt is
+rejected), same cost unless new parameters are supplied, new KEK, re-wrap VK (§6.1), delete the
+Hello wrap and re-enrol. Items are not re-encrypted. The header is replaced atomically (Phase 2).
 
 ### 8.2 Re-key vault (VK rotation)
 
-New VK; re-wrap every `IK_i` with the new `K_itemwrap`; re-encrypt all host and link payloads
-with the new `K_host`/`K_link`; wrap the new VK. Item payloads are unchanged. One transaction.
+Requires the password (verified as in §8.1). New VK; re-wrap every `IK_i` with the new
+`K_itemwrap`; re-encrypt all host and link payloads with the new `K_host`/`K_link`; wrap the new VK
+under the existing KDF parameters. Every old record is authenticated before its replacement is
+produced; any failure aborts the whole re-key. Item payloads are unchanged. One transaction.
 
 ### 8.3 Lock
 
@@ -222,8 +237,12 @@ item caches. After lock, no key material remains in managed buffers owned by Vau
 
 - Raw key bytes live in `SecretBuffer`: a pinned array (`GC.AllocateArray<byte>(n, pinned: true)`)
   that is wiped with `CryptographicOperations.ZeroMemory` on `Dispose` and in its finalizer.
-- Long-lived keys (VK subkeys while unlocked) are held as NSec `Key` objects (libsodium secure
-  memory, guarded pages) with `KeyExportPolicies.None` unless wrapping requires export.
+- While unlocked, `VaultSession` holds the VK in a `SecretBuffer` (needed to re-wrap it on password
+  change, re-key and Hello enrolment) and the three VK subkeys as NSec `Key` objects (libsodium
+  memory) with `KeyExportPolicies.None`. Per-item keys exist only for the duration of one operation.
+- `VaultSession` is thread-safe: `Lock()` from another thread waits for in-flight operations and
+  later calls throw `ObjectDisposedException`.
+- Maximum record payload: 16 MiB minus one padding block.
 - No key or plaintext is ever converted to `string` inside Vault.Core.
 - No key, password or plaintext appears in exception messages, `ToString()` or logs.
 
@@ -236,11 +255,14 @@ interactive guessing.)
 
 ## 11. Password generator
 
-- Random passwords: each character chosen with `RandomNumberGenerator.GetInt32(alphabet.Length)`
-  (unbiased). If required character classes are missing, discard and regenerate the whole password
-  (rejection sampling keeps the distribution uniform over valid passwords).
-- Passphrases: EFF large wordlist (7 776 words, 12.9 bits/word), default 6 words (≈ 77 bits).
-- Report entropy as `length × log2(alphabet)` or `words × log2(7776)`.
+- Random passwords (length 4–256): each character chosen with
+  `RandomNumberGenerator.GetInt32(alphabet.Length)` (unbiased). Every enabled class must appear;
+  otherwise the whole password is regenerated (rejection sampling keeps the distribution uniform
+  over valid passwords). Optional exclusion of look-alikes `I l 1 O 0 o |`.
+- Passphrases (4–20 words): EFF large wordlist (7 776 words, 12.9 bits/word), default 6 words
+  (≈ 77 bits); optional capitalization (no entropy added) and one random digit appended to one
+  random word (+ log2(10 × words) bits). The wordlist is embedded unmodified and hash-checked.
+- Report entropy as `length × log2(alphabet)` or `words × log2(7776)` (+ digit bits).
 
 ## 12. IPC (summary; full spec in `docs/IPC_PROTOCOL.md`, Phase 5)
 
@@ -272,3 +294,4 @@ formats of §6 inside a single file. Specified in full in Phase 4.
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-11-30 | Initial draft (Phase 0). |
+| 0.2 | 2026-11-30 | Phase 1 implementation details: calibration by linear scaling; Secret Key text = 26 + 4 check chars; password-change/re-key verify the current password; size limits; session key storage; generator options. No change to formats or derivations. |
