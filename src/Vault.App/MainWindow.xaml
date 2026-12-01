@@ -7,8 +7,30 @@
   <Window.SystemBackdrop>
     <MicaBackdrop />
   </Window.SystemBackdrop>
-  <ContentControl
-      x:Name="RootHost"
-      HorizontalContentAlignment="Stretch"
-      VerticalContentAlignment="Stretch" />
+  <Grid x:Name="RootGrid">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- Custom title bar: drawn by the app on the same Mica backdrop, so it follows light/dark theme. -->
+    <Grid x:Name="AppTitleBar" Height="48" Background="Transparent">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition x:Name="LeftInset" Width="0" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition x:Name="RightInset" Width="0" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="16,0,0,0" VerticalAlignment="Center">
+        <Image Source="ms-appx:///Assets/nxtvault-44.png" Width="20" Height="20" />
+        <TextBlock Text="NxtVault" Style="{StaticResource CaptionTextBlockStyle}" FontSize="13" VerticalAlignment="Center" />
+      </StackPanel>
+    </Grid>
+
+    <ContentControl
+        x:Name="RootHost"
+        Grid.Row="1"
+        HorizontalContentAlignment="Stretch"
+        VerticalContentAlignment="Stretch" />
+  </Grid>
 </Window>

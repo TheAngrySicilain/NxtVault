@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="NxtVault">
+  <title>NxtVault</title>
+  <defs>
+    <linearGradient id="nv-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5B86FF"/>
+      <stop offset="1" stop-color="#1B2A7A"/>
+    </linearGradient>
+    <linearGradient id="nv-shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".18"/>
+      <stop offset=".55" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Badge -->
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#nv-bg)"/>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#nv-shine)"/>
+  <!-- Vault dial ring -->
+  <circle cx="128" cy="128" r="80" fill="none" stroke="#FFFFFF" stroke-width="14"/>
+  <!-- Combination-dial graduations: 40 fine marks around the ring -->
+  <circle cx="128" cy="128" r="99" fill="none" stroke="#FFFFFF" stroke-opacity=".85" stroke-width="10" stroke-dasharray="3.55 12" transform="rotate(-90.9 128 128)"/>
+  <!-- N -->
+  <path fill="#FFFFFF" d="M92 172V84h22l30 48V84h20v88h-22l-30-48v48z"/>
+</svg>

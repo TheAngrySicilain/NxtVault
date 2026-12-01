@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/brand/nxtvault-wordmark.svg" alt="NxtVault" width="360"></p>
+
 # NxtVault
 
 A local-first, zero-knowledge password manager for Windows: WinUI 3 desktop app plus a Chrome/Edge

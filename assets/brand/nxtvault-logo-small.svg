@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="NxtVault">
+  <title>NxtVault (small sizes)</title>
+  <defs>
+    <linearGradient id="nv-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5B86FF"/>
+      <stop offset="1" stop-color="#1B2A7A"/>
+    </linearGradient>
+  </defs>
+  <!-- Simplified for 16–32 px: no ticks, heavier strokes -->
+  <rect x="0" y="0" width="256" height="256" rx="60" fill="url(#nv-bg)"/>
+  <circle cx="128" cy="128" r="88" fill="none" stroke="#FFFFFF" stroke-width="22"/>
+  <path fill="#FFFFFF" d="M86 178V78h28l32 52V78h24v100h-28l-32-52v52z"/>
+</svg>
