@@ -23,6 +23,18 @@ audited by NuGet Audit (build) and `dotnet list package --vulnerable` (CI).
 | `xunit.v3` | tests | Test framework (PLAN.md stack). Runs on Microsoft Testing Platform (`global.json` → `test.runner`), so no VSTest adapter or `Microsoft.NET.Test.Sdk` is needed. | Apache-2.0 | Active (4.0.x) |
 | `FluentAssertions` | tests | Assertions (PLAN.md stack). **Pinned to 7.x**: 8.0+ moved to a commercial Xceed license. 7.x stays Apache-2.0. Dependabot ignores ≥ 8. If 7.x stops receiving fixes, switch to the Apache-2.0 fork `AwesomeAssertions` (API-compatible). | Apache-2.0 (7.x) | Maintenance releases on 7.x (7.2.2) |
 
+## Installer (build time only, nothing ships at runtime)
+
+| Package | Version | Why | License | Notes |
+|---|---|---|---|---|
+| `WixToolset.Sdk` (MSBuild SDK) | 5.0.2 | Builds the per-user MSI (`installer/`) | MS-RL | Referenced via `Sdk="WixToolset.Sdk/5.0.2"` |
+| `WixToolset.Bal.wixext` | 5.0.2 | Standard bootstrapper UI for `NxtVault-Setup-*.exe` (`installer/bundle/`) | MS-RL | |
+
+**License decision pending (owner):** WiX 6.0 and later are distributed under the "Open Source
+Maintenance Fee" EULA (OSMFEULA), which asks organizations that earn revenue from their product to
+pay a maintenance fee. We stay on 5.0.2 (MS-RL, last 5.x release) until the project owner decides.
+Dependabot should not move these to 6+ without that decision.
+
 ## Extension (npm, development only)
 
 The shipped extension has **no runtime dependencies**: crypto is WebCrypto, the Public Suffix List
@@ -58,4 +70,3 @@ pinned to exact versions published at least two weeks before adoption, installed
 
 | Package | Phase | Why | License | Notes |
 |---|---|---|---|---|
-| WiX Toolset | 7 | MSI installer | MS-RL | Build-time only |

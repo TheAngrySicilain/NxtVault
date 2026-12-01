@@ -1,0 +1,55 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!--
+    NxtVault per-user installer (PLAN.md Phase 7).
+    - Installs the self-contained app and VaultHost.exe into %LOCALAPPDATA%\Programs\NxtVault.
+    - Registers the native messaging host for Chrome and Edge under HKCU.
+    - Uninstall removes program files, registry keys and the shortcut. It NEVER touches the user's
+      vault (Documents\NxtVault by default), backups, or settings (%LOCALAPPDATA%\NxtVault).
+  -->
+  <Package
+      Name="NxtVault"
+      Manufacturer="NxtVault"
+      Version="$(ProductVersion)"
+      UpgradeCode="{6E1B4F0A-2C7D-4C59-9A3E-5F0B8D7C1E42}"
+      Scope="perUser"
+      Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of NxtVault is already installed." AllowSameVersionUpgrades="no" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="NxtVault.ico" SourceFile="$(BrandIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="NxtVault.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPCOMMENTS" Value="Uninstalling keeps your vault file, backups and settings." />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="NxtVault" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="NxtVault" Level="1">
+      <!-- Everything produced by tools/build-installer.ps1: app, runtime, VaultHost.exe, host manifests. -->
+      <Files Include="$(PayloadDir)**" Directory="INSTALLFOLDER">
+        <Exclude Files="$(PayloadDir)**\*.pdb" />
+      </Files>
+      <ComponentRef Id="NativeMessagingRegistration" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <!-- Chrome and Edge find the host through these keys (manifest path is relative to its folder). -->
+    <Component Id="NativeMessagingRegistration" Directory="INSTALLFOLDER" Guid="{3B9C7A51-8E24-4F6D-B0A2-7D1C9E4F2A63}">
+      <RegistryValue Root="HKCU" Key="Software\Google\Chrome\NativeMessagingHosts\com.nxtvault.host" Type="string" Value="[INSTALLFOLDER]com.nxtvault.host.json" KeyPath="yes" />
+      <RegistryValue Root="HKCU" Key="Software\Microsoft\Edge\NativeMessagingHosts\com.nxtvault.host" Type="string" Value="[INSTALLFOLDER]com.nxtvault.host.json" />
+    </Component>
+
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="{C4E2A9D7-1F3B-4A8E-9C6D-2B5F7E0A1D94}">
+      <Shortcut Id="AppShortcut" Name="NxtVault" Description="Password manager" Target="[INSTALLFOLDER]Vault.App.exe" WorkingDirectory="INSTALLFOLDER" Icon="NxtVault.ico" />
+      <RegistryValue Root="HKCU" Key="Software\NxtVault\Installer" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Fragment>
+</Wix>

@@ -1,0 +1,28 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!--
+    Per-user MSI (no admin rights). Built by tools/build-installer.ps1, which publishes the app and the
+    Native AOT host into $(PayloadDir) first. Not part of NxtVault.slnx (it needs the published payload).
+    WiX 5.x is MS-RL; 6.x+ moved to the "Open Source Maintenance Fee" EULA (see docs/DEPENDENCIES.md).
+  -->
+  <PropertyGroup>
+    <OutputName>NxtVault-$(ProductVersion)-win-x64</OutputName>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">0.1.0</ProductVersion>
+    <PayloadDir Condition="'$(PayloadDir)' == ''">$(MSBuildThisFileDirectory)..\artifacts\payload\</PayloadDir>
+    <DefineConstants>ProductVersion=$(ProductVersion);PayloadDir=$(PayloadDir);BrandIcon=$(MSBuildThisFileDirectory)..\assets\brand\NxtVault.ico</DefineConstants>
+    <!--
+      ICE38/64/91: per-user packages install under the user profile; these ICEs assume per-machine layouts.
+      ICE03/60: WinUI's 172 localized .mui resources carry language ids (some multi-language) that the
+      File.Language column validators reject. Windows Installer only uses that column for file version
+      comparison, so the payload installs correctly.
+    -->
+    <SuppressIces>ICE03;ICE38;ICE60;ICE64;ICE91</SuppressIces>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- The Setup.exe bundle is a separate project in bundle/; compile only this package's source. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Package.wxs" />
+  </ItemGroup>
+</Project>

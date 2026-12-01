@@ -1,0 +1,16 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <!-- NxtVault Setup.exe: standard WiX installer UI around the per-user MSI. -->
+  <Bundle
+      Name="NxtVault"
+      Manufacturer="NxtVault"
+      Version="$(ProductVersion)"
+      UpgradeCode="{9A4D2E71-5B3C-4F8A-B6E1-0C7D3F2A9E58}"
+      IconSourceFile="$(BrandIcon)">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="" SuppressOptionsUI="yes" SuppressRepair="yes" />
+    </BootstrapperApplication>
+    <Chain>
+      <MsiPackage SourceFile="$(MsiPath)" Vital="yes" />
+    </Chain>
+  </Bundle>
+</Wix>
