@@ -34,7 +34,7 @@
   </ItemGroup>
   <ItemGroup Label="Tests">
     <!-- xUnit v3 runs on Microsoft Testing Platform (opted in via global.json); no VSTest adapter needed. -->
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- Pinned to 7.x: 8.x is under a commercial license (Xceed). 7.x is Apache-2.0. -->
     <PackageVersion Include="FluentAssertions" Version="7.2.2" />
   </ItemGroup>
